@@ -1,0 +1,50 @@
+# PlatformIO build artifacts
+.pio/
+.pioenvs/
+.piolibdeps/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# macOS
+.DS_Store
+
+# Render snapshot frames (regenerate with render/tools/snapshot.sh; GIFs are kept)
+render/snapshots/**/*.ppm
+
+# Focus logs and label exports (private; they contain app names and timing)
+data/*.sqlite
+data/exports/
+
+# Build output and private data
+build_venv/
+build/
+dist/
+*.egg-info/
+focus/build_venv/
+focus/dist/
+focus/build/
+data/*.sqlite*
+data/exports/
+FlamE-*-week.csv
+.pytest_cache/
+**/.pytest_cache/
+.venv/
+focus/.venv/
+# where the app keeps its data on a real computer (never belongs in the repo)
+Library/Application Support/Flam-E/
+AppData/Roaming/Flam-E/
+*.sqlite-wal
+*.sqlite-shm
+
+# Internal notes and reference material (not part of the public repo)
+/docs/
+/COMMITS.md
+*.md
+!/README.md
+
+# Simulator build output
+/sim/.build/
+/sim/.venv/
