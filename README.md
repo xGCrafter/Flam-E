@@ -1,4 +1,4 @@
-![Flam-E pixel flame reacting to typing](assets/demo.gif)
+![Flam-E pixel flame reacting to typing](assets/demo.gif?v=2)
 
 # Flam-E
 

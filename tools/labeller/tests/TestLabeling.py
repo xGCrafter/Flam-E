@@ -254,3 +254,20 @@ def test_parse_args_requires_participant_for_export() -> None:
         Label.parse_args(["--merge", "a.csv"])
     with pytest.raises(SystemExit):
         Label.parse_args(["--every", "0"])
+
+
+def test_export_has_session_times_and_nudge_feedback(tmp_path) -> None:
+    conn = make_db(tmp_path, {1: 1.0})
+    Labeling.apply_label(conn, Slot(EVERY, 2 * EVERY), 4, 1.0)
+    conn.execute("INSERT INTO sessions (start, end) VALUES (?, ?)", (EVERY - 60, 2 * EVERY - 300))
+    conn.commit()
+    first = store.log_nudge(conn, EVERY + 100, "texting")
+    store.set_nudge_feedback(conn, first, fair=False)
+    rows = Labeling.export_rows(conn, "sam", EVERY)
+    by_start = {r["start"]: r for r in rows}
+    inside, after = by_start[EVERY + 5.0], by_start[2 * EVERY - 100.0]
+    assert inside["session_start"] == EVERY - 60 and inside["session_end"] == 2 * EVERY - 300
+    assert after["session_start"] == "" and after["session_end"] == ""
+    near = by_start[EVERY + 105.0]
+    assert near["nudge_recent"] == 1 and near["nudge_feedback"] == 0
+    assert inside["nudge_feedback"] == ""

@@ -16,7 +16,8 @@ MIN_SCORE, MAX_SCORE = 1, 5
 COLUMNS = [
     "participant", "slot", "start", "end", "app", "app_switches", "key_presses",
     "key_interval_mean", "key_interval_std", "mouse_events", "idle_seconds",
-    "scroll_events", "app_category", "site_category", "nudge_recent", "phone", "activity", "label",
+    "scroll_events", "app_category", "site_category", "nudge_recent", "nudge_feedback",
+    "session_start", "session_end", "phone", "activity", "label",
 ]
 
 PHONE_NO, PHONE_ONCE, PHONE_FEW = 0, 1, 2
@@ -243,16 +244,20 @@ def export_rows(
         "key_interval_std, mouse_events, idle_seconds, scroll_events, app_category, "
         "site_category, phone, activity, label, "
         "(SELECT slot_start FROM label_log l WHERE w.start >= l.slot_start AND w.start < l.slot_end), "
-        "EXISTS (SELECT 1 FROM nudges n WHERE n.ts >= w.start - ? AND n.ts < w.start) "
+        "EXISTS (SELECT 1 FROM nudges n WHERE n.ts >= w.start - ? AND n.ts < w.start), "
+        "(SELECT feedback FROM nudges n WHERE n.ts >= w.start - ? AND n.ts < w.start "
+        "  ORDER BY n.ts DESC LIMIT 1), "
+        "(SELECT start FROM sessions s WHERE w.start >= s.start AND (s.end IS NULL OR w.start < s.end) LIMIT 1), "
+        "(SELECT end FROM sessions s WHERE w.start >= s.start AND (s.end IS NULL OR w.start < s.end) LIMIT 1) "
         "FROM windows w "
         "WHERE label IS NOT NULL AND start >= ? AND NOT EXISTS ("
         "  SELECT 1 FROM prompts p WHERE w.start < p.answered AND w.end > p.shown) "
         "ORDER BY start",
-        (NUDGE_MEMORY, since or 0.0),
+        (NUDGE_MEMORY, NUDGE_MEMORY, since or 0.0),
     )
     rows = []
     for (start, end, app, sw, keys, kmean, kstd, mouse, idle, scrolls, app_cat, site_cat,
-         phone, activity, label, slot_start, nudge_recent) in cur:
+         phone, activity, label, slot_start, nudge_recent, feedback, session_start, session_end) in cur:
         rows.append({
             "participant": participant,
             "slot": int(slot_start) if slot_start is not None else int(start // every),
@@ -269,6 +274,9 @@ def export_rows(
             "app_category": app_cat or "",
             "site_category": site_cat or "",
             "nudge_recent": int(nudge_recent),
+            "nudge_feedback": "" if feedback is None else feedback,
+            "session_start": "" if session_start is None else session_start,
+            "session_end": "" if session_end is None else session_end,
             "phone": "" if phone is None else phone,
             "activity": activity or "",
             "label": label,
