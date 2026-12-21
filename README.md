@@ -104,7 +104,7 @@ Then run:
 python -m pytest -q
 ```
 
-There are 238 Python tests. The C++ side has 43 engine tests and 23 renderer/animator tests, run with PlatformIO:
+There are 245 Python tests. The C++ side has 43 engine tests and 23 renderer/animator tests, run with PlatformIO:
 
 ```bash
 cd engine && pio test -e native

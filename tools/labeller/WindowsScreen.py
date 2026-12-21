@@ -116,6 +116,7 @@ class FlamEApp:
             pystray.Menu.SEPARATOR,
             item(lambda _i: self.texts[2], None, enabled=False),
             item("Answer a missed check-in", self.later(self.control.answer_missed)),
+            item("Change my last answer", self.later(self.control.fix_last_answer)),
             pystray.Menu.SEPARATOR,
             item("Check that it works", self.later(self.control.start_self_test)),
             item("What is recorded?", self.later(self.control.show_recorded)),
@@ -137,16 +138,9 @@ class FlamEApp:
             pass
 
     def make_logger(self):
-        logger = LoggerThread(DB_PATH, on_no_input=self.no_input_warning, sources=sources_windows)
+        logger = LoggerThread(DB_PATH, sources=sources_windows)
         logger.start()
         return logger
-
-    def no_input_warning(self):
-        try:
-            self.icon.notify("Flam-E cannot see your keyboard or mouse. Try closing and reopening it.",
-                             "Flam-E")
-        except Exception:
-            pass
 
     def pump(self):
         """Every 100 ms: run the menu clicks that are waiting."""

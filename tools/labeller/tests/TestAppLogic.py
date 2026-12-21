@@ -428,14 +428,6 @@ def test_firefox_and_teams_categories() -> None:
     assert categories.app_category("Microsoft Teams") == "meeting"
 
 
-def test_scrolling_counts_for_the_no_input_watchdog() -> None:
-    from focus.sampler import NoInputWatchdog
-    from focus.summary import WindowSummary
-    dog = NoInputWatchdog(windows=3)
-    scroll = WindowSummary(0, 5, "X", 0, 0, None, None, 0, 0.0, 4)
-    assert not any(dog.observe(scroll) for _ in range(10))
-
-
 def test_session_table_and_last_input(tmp_path) -> None:
     from focus import store
     conn = store.connect(tmp_path / "s.sqlite")
@@ -474,31 +466,26 @@ def test_logger_reports_a_database_failure(tmp_path) -> None:
     assert logger.error is not None
 
 
-def test_logger_survives_a_failing_notification_and_a_locked_database(tmp_path) -> None:
+def test_logger_survives_a_locked_database(tmp_path) -> None:
     from tools.labeller import Settings
     from tools.labeller.Logger import LoggerThread
-    from focus.sampler import NoInputWatchdog
 
-    def boom():
-        raise RuntimeError("notification failed")
-
-    logger = LoggerThread(tmp_path / "n.sqlite", on_no_input=boom, sources=_BadSources)
+    logger = LoggerThread(tmp_path / "n.sqlite", sources=_BadSources)
     conn = store.connect(tmp_path / "n.sqlite")
     cfg = Settings.Settings(conn)
     cfg.set_name("a")
     cfg.start_week(0.0)
-    dog = NoInputWatchdog(windows=1)
     import time as _t
     now = _t.time()
     cfg.start_week(now - 10)
-    logger.save_row(conn, cfg, dog, WindowSummary(now, now + 5, "X", 0, 0, None, None, 0, 5.0), now)
+    logger.save_row(conn, cfg, WindowSummary(now, now + 5, "X", 0, 0, None, None, 0, 5.0), now)
 
     class LockedConn:
         def execute(self, *a, **k):
             raise sqlite3.OperationalError("database is locked")
         commit = execute
 
-    logger.save_row(LockedConn(), cfg, NoInputWatchdog(), WindowSummary(now, now + 5, "X", 0, 1, None, None, 0, 0.0), now)
+    logger.save_row(LockedConn(), cfg, WindowSummary(now, now + 5, "X", 0, 1, None, None, 0, 0.0), now)
     assert "locked" in logger.last_save_error and logger.error is None
 
 

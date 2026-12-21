@@ -227,7 +227,7 @@ class Popups:
         activity_grid.pack(padx=pad, fill="x")
         for index, name in enumerate(Labeling.ACTIVITIES):
             row, column = divmod(index, 4)
-            button = self.button(activity_grid, name.capitalize(), lambda n=name: pick_activity(n))
+            button = self.button(activity_grid, Labeling.activity_label(name), lambda n=name: pick_activity(n))
             button.configure(font=(FONT, 10))
             button.grid(row=row, column=column, padx=2, pady=2, sticky="ew")
             activity_grid.grid_columnconfigure(column, weight=1, uniform="activity")

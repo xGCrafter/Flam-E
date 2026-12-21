@@ -271,3 +271,18 @@ def test_export_has_session_times_and_nudge_feedback(tmp_path) -> None:
     near = by_start[EVERY + 105.0]
     assert near["nudge_recent"] == 1 and near["nudge_feedback"] == 0
     assert inside["nudge_feedback"] == ""
+
+
+def test_afk_is_an_activity_with_its_own_button_text() -> None:
+    assert "afk" in Labeling.ACTIVITIES and Labeling.activity_label("afk") == "AFK"
+    assert Labeling.activity_label("reading") == "Reading"
+
+
+def test_last_answer_reports_what_was_saved(tmp_path) -> None:
+    conn = make_db(tmp_path, {1: 1.0})
+    assert Labeling.last_answer(conn) is None
+    slot = Slot(EVERY, 2 * EVERY)
+    Labeling.apply_label(conn, slot, 4, 10.0, phone=2, activity="afk")
+    assert Labeling.last_answer(conn) == (slot, 4, 2, "afk")
+    Labeling.apply_label(conn, slot, None, 11.0)
+    assert Labeling.last_answer(conn) == (slot, None, None, None)

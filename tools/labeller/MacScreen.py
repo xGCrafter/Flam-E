@@ -5,7 +5,7 @@ from pathlib import Path
 
 import rumps
 
-from focus import nudges, store
+from focus import nudges, sources_macos, store
 
 from tools.labeller import Autostart, Hotkeys
 from tools.labeller import Settings
@@ -77,14 +77,9 @@ class MacScreen:
 
 
 def make_logger():
-    logger = LoggerThread(DB_PATH, on_no_input=no_input_warning)
+    logger = LoggerThread(DB_PATH)
     logger.start()
     return logger
-
-
-def no_input_warning():
-    rumps.notification("Flam-E", "Can't see your keyboard",
-                       "Turn Flam-E on under Accessibility and Input Monitoring, then reopen it.")
 
 
 class FlamEApp(rumps.App):
@@ -123,6 +118,7 @@ class FlamEApp(rumps.App):
             None,
             self.week_item,
             rumps.MenuItem("Answer a missed check-in", callback=lambda _: self.control.answer_missed()),
+            rumps.MenuItem("Change my last answer", callback=lambda _: self.control.fix_last_answer()),
             None,
             rumps.MenuItem("Check that it works", callback=lambda _: self.control.start_self_test()),
             rumps.MenuItem("What is recorded?", callback=lambda _: self.control.show_recorded()),
@@ -150,9 +146,17 @@ class FlamEApp(rumps.App):
             return
         if not self.control.settings.is_set_up():
             return
-        if store.get_meta(self.control.conn, "permissions_shown") != "1":
+        missing = sources_macos.missing_permissions()
+        if (missing is not None and any(missing)) or store.get_meta(
+                self.control.conn, "permissions_shown") != "1":
             store.set_meta(self.control.conn, "permissions_shown", "1")
-            if rumps.alert(title="One more step", message=PERMISSIONS, ok="Open settings",
+            message = PERMISSIONS
+            if missing is not None and any(missing):
+                names = [name for name, absent in zip(
+                    ("Accessibility", "Input Monitoring"), missing) if absent]
+                message = ("Flam-E cannot record until you allow: " + " and ".join(names)
+                           + ".\n\n" + PERMISSIONS)
+            if rumps.alert(title="One more step", message=message, ok="Open settings",
                            cancel="Later") == 1:
                 subprocess.run(["open", "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"])
                 subprocess.run(["open", "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"])

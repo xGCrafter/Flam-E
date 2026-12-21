@@ -187,7 +187,7 @@ class CheckInHandler(NSObject):
             else:
                 style_button(button, lines, RAISED, TEXT)
         for index, button in self.activity_buttons.items():
-            lines = [(Labeling.ACTIVITIES[index].capitalize(), 12, NSFontWeightRegular)]
+            lines = [(Labeling.activity_label(Labeling.ACTIVITIES[index]), 12, NSFontWeightRegular)]
             if Labeling.ACTIVITIES[index] == self.activity:
                 style_button(button, lines, EMBER, DARK)
             else:

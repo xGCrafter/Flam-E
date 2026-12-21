@@ -555,46 +555,35 @@ def test_unique_ids_for_same_nickname(make, tmp_path) -> None:
     assert first != ctl.settings.name() and first.startswith("Sam-")
 
 
-def blind_windows(ctl, seconds):
+def quiet_windows(ctl, seconds):
     for i in range(seconds // 5):
         s = time.time() - seconds + i * 5.0
         store.insert(ctl.conn, WindowSummary(s, s + 5, "X", 0, 0, None, None, 0, 300.0, 0, "work", None))
 
 
-def test_no_input_at_all_is_reported_not_ended_quietly(make) -> None:
+def test_inactivity_is_not_reported_as_missing_permission(make) -> None:
     ctl, ui = make(session=False)
-    ctl.settings.start_session(time.time() - 20 * 60)
-    blind_windows(ctl, 20 * 60)
+    now = time.time()
+    ctl.clock = lambda: now
+    ctl.settings.start_session(now - 3 * 60)
+    quiet_windows(ctl, 3 * 60)
     ctl.tick()
-    assert ctl.blind and ctl.settings.session_active()
-    assert "cannot see" in ui.alerts[-1][0] and ui.texts[0].startswith("Can't see")
-    n = len(ui.alerts)
-    ctl.tick()
-    assert len(ui.alerts) == n
+    assert ctl.settings.session_active()
+    assert not any("cannot see" in a[0] for a in ui.alerts)
+    assert "see your keyboard" not in ui.texts[0]
 
 
-def test_blind_check_waits_while_paused_or_in_a_meeting(make) -> None:
+def test_zero_input_still_gets_the_still_working_prompt(make) -> None:
     ctl, ui = make(session=False)
-    ctl.settings.start_session(time.time() - 20 * 60)
-    blind_windows(ctl, 20 * 60)
-    ctl.settings.set_meeting(True)
+    now = time.time()
+    ctl.clock = lambda: now
+    ctl.settings.start_session(now - 20 * 60)
+    quiet_windows(ctl, 20 * 60)
+    ui.alert_result = True
     ctl.tick()
-    assert not ctl.blind and not any("cannot see" in a[0] for a in ui.alerts)
-    ctl.settings.set_meeting(False)
-    ctl.settings.pause_for(time.time(), 3600)
-    ctl.tick()
-    assert not ctl.blind
-    ctl.settings.resume()
-    ctl.tick()
-    assert ctl.blind
-
-
-def test_blind_needs_enough_recorded_rows(make) -> None:
-    ctl, ui = make(session=False)
-    ctl.settings.start_session(time.time() - 20 * 60)
-    blind_windows(ctl, 100)
-    ctl.tick()
-    assert not ctl.blind
+    assert len(asked_still_working(ui)) == 1
+    assert ctl.settings.session_active()
+    assert not any("cannot see" in a[0] for a in ui.alerts)
 
 
 def idle_session(make, alert_result):
@@ -605,7 +594,7 @@ def idle_session(make, alert_result):
     ctl.clock = lambda: clock[0]
     ctl.settings.start_session(now - 40 * 60)
     add_windows(ctl, now - 40 * 60, 12)
-    blind_windows(ctl, 39 * 60)
+    quiet_windows(ctl, 39 * 60)
     ui.alert_result = alert_result
     return ctl, ui, clock
 
@@ -657,14 +646,6 @@ def test_silence_in_a_meeting_or_pause_is_not_idle(make) -> None:
     clock[0] += 16 * 60
     ctl.tick()
     assert len(asked_still_working(ui)) == 1
-
-
-def test_blind_recorder_is_never_asked_or_ended(make) -> None:
-    ctl, ui = make(session=False)
-    ctl.settings.start_session(time.time() - 40 * 60)
-    blind_windows(ctl, 40 * 60)
-    ctl.tick()
-    assert ctl.blind and ctl.settings.session_active() and asked_still_working(ui) == []
 
 
 def test_first_question_comes_one_interval_after_start(make) -> None:
@@ -995,7 +976,47 @@ def test_idle_end_leaves_the_last_slots_to_answer_later(make) -> None:
     ctl.clock = lambda: now
     ctl.settings.start_session(now - 60 * 60)
     add_windows(ctl, now - 60 * 60, 12 * 20)
-    blind_windows(ctl, 40 * 60)
+    quiet_windows(ctl, 40 * 60)
     ctl.tick()
     assert not ctl.settings.session_active() and ui.checkins == []
     assert len(ctl.pending(now)) >= 1
+
+
+def answered_once(make, score=2, phone=1, activity="coding"):
+    ctl, ui = make()
+    add_windows(ctl, last_complete_slot(), 240)
+    ctl.tick()
+    ui.checkins[0][1]("saved", score, phone, activity)
+    return ctl, ui
+
+
+def test_change_my_last_answer_replaces_the_mis_click(make) -> None:
+    ctl, ui = answered_once(make)
+    ctl.fix_last_answer()
+    assert len(ui.checkins) == 2 and ctl.panel_open
+    assert ui.default_activity == "coding"  # the old tag is pre-selected
+    ui.checkins[1][1]("saved", 5, 0, "afk")
+    assert set(ctl.conn.execute("SELECT label, phone, activity FROM windows")) == {(5, 0, "afk")}
+    assert ctl.conn.execute("SELECT COUNT(*) FROM label_log").fetchone()[0] == 1
+
+
+def test_closing_the_changed_card_keeps_the_old_answer(make) -> None:
+    ctl, ui = answered_once(make)
+    ctl.fix_last_answer()
+    ui.checkins[1][1]("timeout", None, None)
+    assert set(ctl.conn.execute("SELECT label, phone, activity FROM windows")) == {(2, 1, "coding")}
+    assert ctl.conn.execute("SELECT COUNT(*) FROM label_log").fetchone()[0] == 1
+
+
+def test_change_my_last_answer_can_turn_an_answer_into_a_skip_and_back(make) -> None:
+    ctl, ui = answered_once(make)
+    ctl.fix_last_answer()
+    ui.checkins[1][1]("skipped", None, None)
+    assert {r[0] for r in ctl.conn.execute("SELECT label FROM windows")} == {None}
+    assert ctl.conn.execute("SELECT score FROM label_log").fetchone()[0] is None
+
+
+def test_change_my_last_answer_with_nothing_answered(make) -> None:
+    ctl, ui = make()
+    ctl.fix_last_answer()
+    assert "no answer to change" in ui.alerts[-1][1] and not ctl.panel_open

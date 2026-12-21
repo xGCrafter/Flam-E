@@ -216,26 +216,17 @@ def test_run_default_args() -> None:
     assert args.db == "data/focus.sqlite" and args.window == 5.0
 
 
-def _quiet() -> WindowSummary:
-    return summarize_window(0.0, 5.0, [], [], None, 0, None)
+def test_macos_permission_probe_reports_each_missing_permission(monkeypatch) -> None:
+    import sys
+    import types
 
+    from focus import sources_macos
 
-def _busy() -> WindowSummary:
-    return summarize_window(0.0, 5.0, [1.0], [], None, 0, None)
-
-
-def test_watchdog_warns_once_after_a_quiet_streak() -> None:
-    from focus.sampler import NoInputWatchdog
-
-    wd = NoInputWatchdog(windows=3)
-    assert [wd.observe(_quiet()) for _ in range(5)] == [False, False, True, False, False]
-
-
-def test_watchdog_resets_after_input_and_can_warn_again() -> None:
-    from focus.sampler import NoInputWatchdog
-
-    wd = NoInputWatchdog(windows=2)
-    assert wd.observe(_quiet()) is False
-    assert wd.observe(_busy()) is False  # input resets the streak
-    assert wd.observe(_quiet()) is False
-    assert wd.observe(_quiet()) is True
+    accessibility = types.ModuleType("HIServices")
+    accessibility.AXIsProcessTrusted = lambda: True
+    monitoring = types.ModuleType("Quartz")
+    monitoring.CGPreflightListenEventAccess = lambda: False
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setitem(sys.modules, "HIServices", accessibility)
+    monkeypatch.setitem(sys.modules, "Quartz", monitoring)
+    assert sources_macos.missing_permissions() == (False, True)

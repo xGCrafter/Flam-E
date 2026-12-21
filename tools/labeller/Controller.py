@@ -32,7 +32,7 @@ WHAT_IS_RECORDED = (
     "- how many keys you pressed and how fast (not which keys)\n"
     "- how many clicks, mouse moves and scrolls\n"
     "- the name of the front program (blanked in the file you send)\n"
-    "- one category word for the front website: work, chat, social, video, email, meeting or web\n"
+    "- one category word for the front website: work, chat, social, video, music, email, meeting, learning, reference, ai, news, shopping, finance, games or web\n"
     "- your check-in answers\n\n"
     "Looked at for a moment, then thrown away: the browser's address or tab title, only to pick "
     "the category word.\n\n"
@@ -70,7 +70,6 @@ START_OFFER_AFTER_END = 30 * 60
 START_OFFER_GAP = 60 * 60
 START_OFFER_GAP_NOT_NOW = 90 * 60
 WARN_RETRY_SECONDS = 60
-BLIND_ROWS = 30
 IDLE_HARD_END_SECONDS = 60 * 60
 LEFTOVER_KEEP_SECONDS = 24 * 3600
 FINAL_CHECK_IN_MIN = 300
@@ -93,6 +92,7 @@ class Controller:
         self.autostart = autostart
         self.hotkeys = hotkeys
         self.checkin_open = False
+        self.fixing = None
         self.test_started: float | None = None
         self.last_test = ""
         self.recap_pending = False
@@ -102,8 +102,6 @@ class Controller:
         self.start_offer_after = 0.0
         self.warn_retry_at = 0.0
         self.idle_end_seconds = IDLE_END_SECONDS
-        self.blind = False
-        self.blind_told_for: float | None = None
         self.logger = None
         self.logger_restarted = 0.0
         self.shown_logger_error: str | None = None
@@ -175,7 +173,6 @@ class Controller:
             self.recap_pending = False
             self.stop_hotkeys()
         self.check_self_test(now)
-        self.check_blind(now)
         self.end_session_if_idle(now)
 
         windows = store.recent_windows(self.conn, now - 3 * 3600)
@@ -208,8 +205,6 @@ class Controller:
         started = self.settings.session_start()
         if self.settings.week_over(now):
             status = "Week finished"
-        elif self.blind:
-            status = "Can't see your keyboard or mouse"
         elif started is None:
             status = "On a break"
         else:
@@ -298,28 +293,10 @@ class Controller:
         else:
             self.start_session()
 
-    def check_blind(self, now: float) -> None:
-        """No keyboard or mouse events at all since the session began means the recorder is blind (missing permission), not that the person did nothing."""
-        started = self.settings.session_start()
-        if started is None or not self.settings.recording(now) or self.settings.in_meeting():
-            self.blind = False
-            return
-        self.blind = (self.rows_since(started) >= BLIND_ROWS
-                      and store.last_input_time(self.conn, started) is None)
-        if self.blind and self.blind_told_for != started:
-            self.blind_told_for = started
-            self.ui.alert("Flam-E cannot see your keyboard or mouse",
-                          "Flam-E has not seen any typing or mouse use since you started this session. "
-                          "If you have been using the computer, a permission is missing, so nothing "
-                          "useful is being recorded.\n\n" + PERMISSION_HELP, "OK", None)
-
-    def rows_since(self, since: float) -> int:
-        return self.conn.execute("SELECT COUNT(*) FROM windows WHERE start >= ?", (since,)).fetchone()[0]
-
     def end_session_if_idle(self, now: float) -> None:
         """Quiet for 15 minutes: ask once. Reading counts as quiet, so 'still here' waits up to an hour."""
         started = self.settings.session_start()
-        if started is None or self.blind:
+        if started is None:
             return
         if not self.settings.recording(now) or self.settings.in_meeting():
             self.idle_floor = now
@@ -405,10 +382,10 @@ class Controller:
             self.seen_slots.add(slot.start)
         self.open_check_in(pending[0])
 
-    def open_check_in(self, slot, recap: bool = False) -> bool:
+    def open_check_in(self, slot, recap: bool = False, activity=None) -> bool:
         shown = self.clock()
         minutes = self.settings.interval_minutes()
-        last = store.get_meta(self.conn, "last_activity") or None
+        last = activity or store.get_meta(self.conn, "last_activity") or None
         opened = self.open_panel(lambda: self.ui.show_checkin(
             Labeling.format_span(slot),
             lambda kind, score, phone, activity=None: self.check_in_done(
@@ -434,7 +411,12 @@ class Controller:
                 Labeling.apply_label(self.conn, slot, None, now)
             if kind in ("saved", "skipped"):
                 Labeling.record_prompt(self.conn, shown, max(shown, now))
+            elif self.fixing and self.fixing[0].start == slot.start:
+                # the card was closed without a new answer: put the old answer back
+                old_slot, old_score, old_phone, old_activity = self.fixing
+                Labeling.apply_label(self.conn, old_slot, old_score, now, phone=old_phone, activity=old_activity)
         finally:
+            self.fixing = None
             self.panel_open = False
             self.checkin_open = False
             self.stop_hotkeys()
@@ -442,6 +424,21 @@ class Controller:
             self.recap_pending = False
             self.recap_slot = None
             self.maybe_recap()
+
+    def fix_last_answer(self) -> None:
+        """Re-opens the last check-in so a mis-click can be corrected. Closing it keeps the old answer."""
+        if self.panel_open:
+            return
+        old = Labeling.last_answer(self.conn)
+        if old is None:
+            self.ui.alert("Flam-E", "There is no answer to change yet.", "OK", None)
+            return
+        slot, score, phone, activity = old
+        Labeling.undo_last(self.conn)
+        self.fixing = old
+        if not self.open_check_in(slot, activity=activity):
+            self.fixing = None
+            Labeling.apply_label(self.conn, slot, score, self.clock(), phone=phone, activity=activity)
 
     def answer_missed(self) -> None:
         if self.panel_open:

@@ -21,8 +21,13 @@ COLUMNS = [
 ]
 
 PHONE_NO, PHONE_ONCE, PHONE_FEW = 0, 1, 2
-ACTIVITIES = ["reading", "writing", "coding", "watching", "chatting", "browsing", "other"]
+ACTIVITIES = ["reading", "writing", "coding", "watching", "chatting", "browsing", "afk", "other"]
 NUDGE_MEMORY = 600.0
+
+
+def activity_label(name: str) -> str:
+    """The text on the button."""
+    return "AFK" if name == "afk" else name.capitalize()
 
 _PARTICIPANT_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 
@@ -102,6 +107,21 @@ def undo_last(conn: sqlite3.Connection) -> Slot | None:
     conn.execute("DELETE FROM label_log WHERE id = ?", (log_id,))
     conn.commit()
     return Slot(s, e)
+
+
+def last_answer(conn: sqlite3.Connection):
+    """The most recent answer as (slot, score, phone, activity), or None. score is None for a skip."""
+    row = conn.execute(
+        "SELECT slot_start, slot_end, score FROM label_log ORDER BY id DESC LIMIT 1"
+    ).fetchone()
+    if row is None:
+        return None
+    s, e, score = row
+    first = conn.execute(
+        "SELECT phone, activity FROM windows WHERE start >= ? AND start < ? ORDER BY start LIMIT 1", (s, e)
+    ).fetchone()
+    phone, activity = first if first else (None, None)
+    return Slot(s, e), score, phone, activity
 
 
 def record_prompt(conn: sqlite3.Connection, shown: float, answered: float) -> None:
