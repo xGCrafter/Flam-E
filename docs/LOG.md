@@ -6,12 +6,74 @@ earnest helper personality. As of Dec 16 it is a **focus companion**: a PC
 sensor measures focus signals, a classifier estimates focus, and the creature
 shows the state. CS portfolio project.
 
-**Current state (Dec 16, 2026):** Engine 43/43 tests, render 23/23, simulator
-45/45, focus sensor + labeling 49/49. `/demo` runs the real engine + animator + renderer.
-Phases 1 to 3 are done. Phase 5 (focus sensor) is in progress: logger and
-storage are written and tested; the macOS listener is not yet run on a Mac.
-Next: run the logger on a Mac, then the labeling prompt (Phase 5b). Hardware
-(Phase 4) can be bought in parallel.
+**Current state (Dec 23, 2026):** Python suite 155 passing, 1 skipped; engine 43/43,
+render 23/23, simulator 45/45. The focus companion app now has sessions, an
+in-memory task set, a database-only off-task flag, quiet rescue in shadow mode,
+and a locked-in flow shield with opt-in OS quiet. The one-week labeller lives in
+[Flam-E-labeller](https://github.com/xGCrafter/Flam-E-labeller). `/demo` still runs
+the real engine + animator + renderer. Hardware (Phase 4) can be bought in parallel.
+
+---
+
+## 2026-12-23 — Focus companion: task set, off-task flag, rescue and flow shield
+
+Design walkthrough: [Claude share](https://claude.ai/share/a3662847-ba3a-433c-a76a-faec67eafa85).
+
+**Decided**
+- Keep `xGCrafter/Flam-E` as the main repo; the pilot labeller moved to a fresh
+  `xGCrafter/Flam-E-labeller` repository, with no force-push or history rewrite.
+- Task matching uses an in-memory task set: windows in `work`, `reference`,
+  `learning`, or `ai` that stay for 30 seconds during the first three minutes of a
+  session join as app + host + normalized title words. It clears when the session
+  ends. Browser matching never whitelists a site merely because the browser app is
+  in the set; Firefox matches normalized title words because it has no host.
+- Off-task is a database-only flag after two contiguous minutes in `social`,
+  `video`, `games`, `shopping`, or `news` outside the task set. It never enters
+  CSV export or training features.
+- Rescue is quiet by default in practice: shadow mode logs `would_offer` without a
+  card; cards use exactly “Still on task?”, “Take me back”, “I'm fine”, and “Allow
+  this”. Two offers per session max; dismissing doubles quiet time and two
+  dismissals silence rescue for the session. Rescue only offers, never forces a
+  switch. Cards show only the safe label (browser host or app name), never titles.
+- Flow shield follows `locked_in`, not the whole session: on after 10 continuous
+  minutes, off after leaving `locked_in` for more than one minute, hard cap two
+  hours, and off on pause/session end/task-lock off/manual off. Cap or manual off
+  requires leaving `locked_in` once before re-arming. In-app quiet silences only
+  Flam-E's own cards and growls; OS DND / Focus Assist is opt-in (`os_shield`
+  default false), reports failures, falls back to in-app quiet, and is restored on
+  quit or the next launch after a crash.
+- Privacy: browser titles/hosts are read in memory only and never stored in
+  SQLite, events, logs, or CSV; no screenshots. Category words are `work`, `chat`,
+  `social`, `video`, `music`, `email`, `meeting`, `learning`, `reference`, `ai`,
+  `news`, `shopping`, `finance`, `games`, `web`, `other`.
+
+**Built**
+- Repo split: main keeps the app, `focus/`, `train/`, engine/render/sim/demo;
+  labeller moved to `Flam-E-labeller`; CI and release workflow adjusted.
+- `app/service/task_set.py`, ephemeral context plumbing in `focus/sources_*.py` and
+  `focus/sampler.py`, `app/service/off_task.py`, `app/service/rescue.py`, and
+  `app/service/shield.py` / `os_quiet.py`.
+- `focus/store.py`: additive `off_task` migration and `rescue_events` table, both
+  cleared by delete operations; CSV schema unchanged.
+- Settings: `shadow_mode` (true), `task_lock` (true), `os_shield` (false), plus
+  desktop toggles, privacy/Automation copy, safe rescue card, tray quiet/shield
+  state and one-click shield off.
+- `app/service/demo.py`: `run_scripted_sequence()` walks drift → shadow log → real
+  card → “I'm fine” → quiet period → flow shield on.
+- Tests added for task set/context, off-task flag/CSV invariance, rescue/bridge,
+  desktop static contracts, shield timing/cap/recovery/OS failures, end-to-end
+  privacy, and the scripted demo sequence.
+
+**Verified**
+- Full suite: `155 passed, 1 skipped in ~28s` with Python 3.11.
+- Step commits: `2c1f052` split, `6818838` task set, `5314c15` cleanup,
+  `71144e9` off-task, `053df1b` rescue, `5d561c1` desktop, `2d8cce8` shield;
+  `feat/task-set-rescue` pushed to main repo and `Flam-E-labeller` pushed.
+
+**Next**
+- Run the real macOS sensor with Accessibility + Input Monitoring + browser
+  Automation permissions over a real day; smoke-test Windows Focus Assist.
+- Collect pilot labels in `Flam-E-labeller` and train/evaluate with `train/`.
 
 ---
 

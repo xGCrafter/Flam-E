@@ -17,7 +17,7 @@ To use a model, put its `model.json` at `models/model.json` in the repo and star
 
 ## What it does
 
-1. **Reads the CSVs.** It stops with the file name if the columns are not the labeller's, or a label is not 1 to 5. The same row in two files counts once.
+1. **Reads the CSVs.** It stops with the file name if the columns are not the labeller's, or a label is not 1 to 5. The same row in two files counts once. The app-only `off_task` flag is never exported or used as a training label.
 2. **Makes examples.** For each answered slot, one example per minute: the numbers for the previous 10 minutes (`focus/features.py`, shared with the app so training and use match) and the slot's answer.
 3. **Tests on strangers.** Each person is predicted by a model trained on everyone else, against four models: always the most common answer, hand rules, logistic regression, gradient boosted trees. Needs at least 3 people.
 4. **Shows the cost of cheating.** It also reports the same test with the same person on both sides, which looks much better than it is.

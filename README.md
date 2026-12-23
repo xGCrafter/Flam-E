@@ -26,11 +26,13 @@ For now the PC app uses simple rules to decide the state. The check-ins turn tho
 
 ## What works now
 
+- `app/` is the focus companion: an Electron window and Python engine with focus sessions, a temporary in-memory task set learned from the first three minutes of work, a database-only off-task flag, a quiet “Still on task?” rescue card, and a flow shield for sustained `locked in` work.
 - `engine/` and `render/` contain the C++17 mood engine and fire renderer. They run on the laptop and have native tests.
 - `sim/` replays the real C++ engine over random sessions. In the current report, 1,000 sessions (167 simulated hours) reach all 8 moods with no stuck reactions and no sleep-rule failures.
 - `focus/` is the local sensor. It stores 5 second windows with counts and timings, app names, one category word for a website, and check-in answers.
+- `train/` turns labeller exports into a model card and a plain JSON classifier that the app can load; without one the hand-written rules decide.
 - The one week pilot labeller lives in its own repository: [Flam-E-labeller](https://github.com/xGCrafter/Flam-E-labeller).
-- GitHub Actions runs the tests and builds unsigned packages for macOS (Apple silicon and Intel) and Windows.
+- GitHub Actions runs the tests on macOS and Windows and the native C++ tests on Linux.
 
 The Mac app still needs a real permissions test, and the Windows build needs a smoke test on a separate PC. The pilot builds are unsigned, so the first launch needs "Open Anyway" on macOS or "More info" then "Run anyway" on Windows.
 
@@ -38,23 +40,23 @@ The Mac app still needs a real permissions test, and the Windows build needs a s
 
 Flam-E saves when you type and click, not what you type. The full list is:
 
-Saved: keystroke count and timing, click/move/scroll counts, the front app name, one category word for a browser tab (work, chat, social, video, email, meeting, web), and your check-in answers.
+Saved: keystroke count and timing, click/move/scroll counts, the front app name, one category word for a browser tab (`work`, `chat`, `social`, `video`, `music`, `email`, `meeting`, `learning`, `reference`, `ai`, `news`, `shopping`, `finance`, `games`, `web`, `other`), and your check-in answers.
 
-Read for a moment and then thrown away: the browser address or tab title, only to pick that category word.
+Read in memory only and then thrown away: the browser address or tab title, used to pick that category word and to match the current session’s temporary task set. Rescue cards show only the browser host or app name, never a title.
 
-Never saved: key identities, text, screenshots, page titles, URLs, messages, or mouse positions. Everything stays on the computer until the person sends the CSV themselves.
+Never saved: key identities, text, screenshots, page titles, URLs, messages, or mouse positions. Everything stays on the computer until the person sends the CSV themselves. The off-task flag is stored only in the local database, never in the CSV or training features.
 
 ## Run it
 
-You need Python 3.11, 3.12 or 3.13. Run these from the repo root.
+You need Python 3.11, 3.12 or 3.13 and Node.js for the Electron window. Run these from the repo root.
 
 macOS:
 
 ```bash
 python3.11 -m venv .venv
 source .venv/bin/activate
-pip install -r tools/labeller/requirements-mac.txt
-python -m tools.labeller.Main
+pip install -r app/service/requirements-mac.txt
+cd app/desktop && npm install && npm run start:demo
 ```
 
 Windows:
@@ -62,31 +64,15 @@ Windows:
 ```bat
 py -3.11 -m venv .venv
 .venv\Scripts\activate
-pip install -r tools\labeller\requirements-windows.txt
-python -m tools.labeller.Main
+pip install -r app\service\requirements-windows.txt
+cd app\desktop
+npm install
+npm run start:demo
 ```
 
-On macOS, allow Flam-E under Privacy & Security in both Accessibility and Input Monitoring, then quit and open it again. Use "Check that it works" in the menu once before starting.
+`start:demo` uses fake activity and needs no permissions. Use `npm start` for the real sensor. On macOS, allow Flam-E under Privacy & Security in Accessibility and Input Monitoring; browser hosts also need Automation permission separately for each browser when macOS asks (Firefox does not provide a host for its browser address). Then quit and open Flam-E again.
 
-## Build the app
-
-macOS (build on the same chip type as the target Mac):
-
-```bash
-bash tools/labeller/BuildMac.sh
-```
-
-This makes `dist/Flam-E.app` and `dist/Flam-E.zip`.
-
-Windows:
-
-```bat
-tools\labeller\BuildWindows.bat
-```
-
-This makes `dist\Flam-E\Flam-E.exe` and `dist\Flam-E-windows.zip`.
-
-Both scripts use a clean virtual environment and run a `--selftest` on the built app.
+The one week pilot labeller (menu bar app, labels, CSV export, and unsigned builds) is in the [Flam-E-labeller](https://github.com/xGCrafter/Flam-E-labeller) repository.
 
 ## Tests
 
@@ -95,7 +81,7 @@ Install the Python test dependencies once:
 ```bash
 python3.11 -m venv .venv
 source .venv/bin/activate
-pip install -r focus/requirements-dev.txt -r sim/requirements.txt
+pip install -r focus/requirements-dev.txt -r train/requirements.txt -r sim/requirements.txt
 ```
 
 Then run:
@@ -104,7 +90,7 @@ Then run:
 python -m pytest -q
 ```
 
-There are 245 Python tests. The C++ side has 43 engine tests and 23 renderer/animator tests, run with PlatformIO:
+The full Python suite has 155 passing tests and 1 skipped test. The C++ side has 43 engine tests and 23 renderer/animator tests, run with PlatformIO:
 
 ```bash
 cd engine && pio test -e native
@@ -113,14 +99,18 @@ cd ../render && pio test -e native
 
 ## Layout
 
+- `app/`: Electron window and Python engine (task set, off-task flag, rescue, flow shield)
 - `engine/`: event and mood rules, priorities, sleep and blow hold logic
 - `render/`: 16x16 fire renderer and animator
 - `sim/`: simulator and metrics around the real C++ engine
-- `focus/`: PC focus sensor, storage, categories, warnings
-- `tools/labeller/`: macOS/Windows pilot app, builds and tests
+- `focus/`: PC focus sensor, storage, categories, warnings, shared features
+- `train/`: CSV → model card and classifier model
 - `demo/`: native preview of the engine and renderer
 - `assets/`: demo GIF
 - `data/`: local logs only; no real data is committed
+- [Flam-E-labeller](https://github.com/xGCrafter/Flam-E-labeller): the one week pilot labeller app
+
+Design notes and the approved demo walkthrough: [Claude share](https://claude.ai/share/a3662847-ba3a-433c-a76a-faec67eafa85).
 
 ## What's next
 

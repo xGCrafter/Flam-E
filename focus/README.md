@@ -30,7 +30,9 @@ This is the input for the focus classifier (Phase 6). Nothing is sent anywhere y
 
 The key listener ignores the key argument and records only the time. `WindowSummary` has no field that could hold content, and a test checks that.
 
-**The one exception to look at:** to tell "scrolling a social site" from "reading docs" in the same browser, `sources_macos.site_category_for()` reads the address of the front tab. It turns it into one category word inside `categories.site_category()` (only the host name is looked at) and throws the address away. The address is never returned, printed or stored. If you do not want this, do not pass `site_source` to `FocusSampler`. `docs/AGENTS.md` says the same thing: URLs and titles are never stored, only the category word computed from them. On Windows and for Firefox the browser's window title is used the same way (read, turned into one word, dropped).
+**The one exception to look at:** to tell "scrolling a social site" from "reading docs" in the same browser, `sources_macos.window_context_for()` reads the address of the front tab in memory. It turns it into one category word inside `categories.site_category()` (only the host name is looked at) and passes the raw host to the optional `FocusSampler` context hook (the app's in-memory task set) before dropping it. The address/title is never returned as data, printed, logged, or stored. If you do not want this, do not pass `context_source` to `FocusSampler`. `docs/AGENTS.md` says the same thing: URLs and titles are never stored, only the category word computed from them and an ephemeral task signature. On Windows and for Firefox the browser's window title is used the same way (read, turned into one word, dropped). No screenshots are taken. Rescue cards show only the browser host or app name, never a title.
+
+New category words used by the rules: `music`, `learning`, `reference`, `ai`, `news`, `shopping`, `finance`, `games`.
 
 ## Run it (macOS)
 

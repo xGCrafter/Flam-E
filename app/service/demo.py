@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import sqlite3
 
+from app.service.engine import Engine
+from app.service.settings import Settings
+from app.service.task_set import TaskSet
 from focus import store
 from focus.summary import WindowSummary
 
@@ -77,3 +80,91 @@ class DemoSampler:
         self.window_start = now
         self.step += 1
         return row
+
+
+class _SequenceClock:
+    def __init__(self, start: float) -> None:
+        self.now = start
+
+    def __call__(self) -> float:
+        return self.now
+
+
+class _SequenceSampler:
+    """A browser tab while drifting, then Code while locked in."""
+
+    def __init__(self, clock: _SequenceClock, task_set: TaskSet) -> None:
+        self.clock = clock
+        self.task_set = task_set
+        self.look = "drift"
+        self.step = 0
+
+    def poll_app(self) -> None:
+        pass
+
+    def tick(self) -> WindowSummary:
+        now = self.clock()
+        if self.look == "drift":
+            self.task_set.observe("Safari", "youtube.com", "Demo video - Safari", "video", now)
+        else:
+            self.task_set.observe("Code", None, None, "work", now)
+        row = window_for(self.look, now - 5.0, self.step)
+        self.step += 1
+        return row
+
+
+def run_scripted_sequence(conn: sqlite3.Connection, start: float = 1000.0, os_quiet=None) -> dict:
+    """Run the offline demo story without OS permissions or wall-clock waits.
+
+    Drift -> shadow log -> a real rescue card -> "I'm fine" -> quiet period -> flow shield on.
+    Returns the observable events and counts for tests and docs.
+    """
+    clock = _SequenceClock(start)
+    task_set = TaskSet()
+    sampler = _SequenceSampler(clock, task_set)
+    engine = Engine(conn, sampler, clock, task_set=task_set, os_quiet=os_quiet)
+    Settings(conn).update({"sensitivity": "strict", "shadow_mode": True, "task_lock": True})
+    engine.start_session()
+    task_set.allow("Code", None, None)
+
+    events: list[dict] = []
+    shadow_seen = False
+    for _ in range(60):
+        clock.now += engine.window_seconds
+        events += engine.tick()
+        if conn.execute("SELECT 1 FROM rescue_events WHERE event = 'would_offer' LIMIT 1").fetchone():
+            shadow_seen = True
+    assert shadow_seen
+
+    engine.update_settings({"shadow_mode": False})
+    clock.now += engine.window_seconds
+    events += engine.tick()
+    cards = [event for event in events if event["type"] == "rescue"]
+    assert len(cards) == 1
+    card = cards[0]
+    events += engine.respond_rescue("I'm fine")
+    quiet_seconds = engine.rescue.quiet_seconds
+    quiet_until = clock.now + quiet_seconds
+
+    sampler.look = "locked"
+    cards_while_quiet = 0
+    shield_event = None
+    for _ in range(300):
+        clock.now += engine.window_seconds
+        tick_events = engine.tick()
+        events += tick_events
+        if clock.now <= quiet_until:
+            cards_while_quiet += sum(1 for event in tick_events if event["type"] == "rescue")
+        states = [event for event in tick_events if event["type"] == "state"]
+        if shield_event is None and states and states[-1]["shield"]:
+            shield_event = states[-1]
+    assert shield_event is not None
+    return {
+        "shadow_logged": shadow_seen,
+        "card": card,
+        "response": "I'm fine",
+        "quiet_seconds": quiet_seconds,
+        "cards_while_quiet": cards_while_quiet,
+        "shield_on": bool(shield_event["shield"]),
+        "events": events,
+    }

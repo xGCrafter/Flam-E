@@ -264,6 +264,20 @@ def test_engine_activates_shield_suppresses_nudges_and_bridge_can_turn_it_off(tm
     conn.close()
 
 
+def test_demo_scripted_sequence_drift_shadow_card_im_fine_quiet_then_shield(tmp_path) -> None:
+    conn = store.connect(tmp_path / "focus.sqlite")
+    result = demo.run_scripted_sequence(conn)
+    assert result["shadow_logged"] is True
+    assert result["card"]["window_label"] == "youtube.com"
+    assert result["response"] == "I'm fine"
+    assert result["quiet_seconds"] == 600
+    assert result["cards_while_quiet"] == 0
+    assert result["shield_on"] is True
+    rows = [row[0] for row in conn.execute("SELECT event FROM rescue_events ORDER BY id").fetchall()]
+    assert rows == ["would_offer", "offered", "dismissed"]
+    conn.close()
+
+
 def test_engine_shield_uses_os_quiet_when_opted_in_and_shutdown_restores(tmp_path) -> None:
     history_start = history.day_start(datetime.date(2026, 12, 14)) + 9 * 3600
     conn = store.connect(tmp_path / "focus.sqlite")
