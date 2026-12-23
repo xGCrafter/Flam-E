@@ -20,6 +20,7 @@ const sidebar = document.getElementById("sidebar");
 const pageRoot = document.getElementById("page");
 const banner = document.getElementById("banner");
 const toast = document.getElementById("toast");
+const rescueRoot = document.getElementById("rescue");
 const ribbon = document.getElementById("ribbon");
 const welcomeRoot = document.getElementById("welcome");
 let bannerTimer = null;
@@ -106,6 +107,29 @@ function answer(id, fair) {
   toast.hidden = true;
 }
 
+function hideRescue() {
+  rescueRoot.hidden = true;
+  rescueRoot.replaceChildren();
+}
+
+function answerRescue(response) {
+  send({ cmd: "rescue_response", response });
+  hideRescue();
+}
+
+function showRescue(message) {
+  if (state.settings && state.settings.shadow_mode) return;
+  const actions = message.actions || ["Take me back", "I'm fine", "Allow this"];
+  const buttons = el("div", { class: "btn-row" }, actions.map((label) =>
+    el("button", { class: "btn" + (label === "Take me back" ? " primary" : ""), text: label,
+      onclick: () => answerRescue(label) })));
+  rescueRoot.replaceChildren(
+    el("div", { class: "card-title", text: message.prompt || "Still on task?" }),
+    el("div", { class: "small", text: message.window_label || "" }),
+    buttons);
+  rescueRoot.hidden = false;
+}
+
 function showBanner(text, fatal) {
   const parts = [el("span", { text })];
   if (!fatal) parts.push(el("button", { class: "btn", text: "Dismiss", onclick: () => { banner.hidden = true; } }));
@@ -122,11 +146,13 @@ function showRibbon(on) {
 
 on((message) => {
   if (message.type === "nudge") showToast(message);
+  if (message.type === "rescue") showRescue(message);
   if (message.type === "blind") showBanner(message.message, false);
   if (message.type === "error") {
     if (message.fatal) change({ engineError: true });
     showBanner(message.message, Boolean(message.fatal));
   }
+  if (message.type === "state" && message.rescue !== "offered") hideRescue();
   if (message.type === "state" && state.engineError) {
     change({ engineError: false });
     banner.hidden = true;

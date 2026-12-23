@@ -17,6 +17,7 @@ DEFAULTS = {
     "device_brightness": 60,
     "shadow_mode": True,
     "task_lock": True,
+    "os_shield": False,
 }
 
 COOLDOWN_SECONDS = {"gentle": 1200, "normal": 600, "strict": 300}

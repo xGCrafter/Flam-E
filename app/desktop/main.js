@@ -114,7 +114,11 @@ function handleLine(line) {
 function updateTray() {
   if (!tray || !lastState) return;
   tray.setImage(trayImage(lastState.sprite));
-  tray.setToolTip("Flam-E: " + lastState.word);
+  const parts = ["Flam-E: " + lastState.word];
+  if (lastState.shield) parts.push("Flow shield on");
+  if (lastState.quiet) parts.push("Quiet");
+  else if (lastState.rescue === "dismissed") parts.push("Rescue quiet");
+  tray.setToolTip(parts.join(" · "));
   tray.setContextMenu(buildMenu());
 }
 
@@ -136,6 +140,11 @@ function buildMenu() {
       type: "checkbox",
       checked: Boolean(state && state.meeting),
       click: (item) => sendCommand({ cmd: "meeting", on: item.checked }),
+    },
+    {
+      label: "Turn flow shield off",
+      enabled: Boolean(state && state.shield),
+      click: () => sendCommand({ cmd: "shield_off" }),
     },
     { type: "separator" },
     { label: "Open Flam-E", click: showWindow },

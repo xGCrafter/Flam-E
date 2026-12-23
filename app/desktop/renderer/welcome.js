@@ -40,6 +40,7 @@ export function showWelcome(root) {
           el("button", { class: "btn", text: "Open settings", onclick: () => open("accessibility") })),
         el("li", {}, el("span", { text: "Allow Input Monitoring" }),
           el("button", { class: "btn", text: "Open settings", onclick: () => open("input") })),
+        el("li", {}, el("span", { text: "Allow Automation separately for each browser when macOS asks to read the current site (Firefox does not provide a site host)" })),
         el("li", {}, el("span", { text: "Quit and open Flam-E again" })))
     : el("p", { class: "small", text: "Nothing to allow on Windows. Press Start session when you sit down to work." });
   const card = el("div", { class: "welcome-card", role: "dialog", "aria-label": "Welcome to Flam-E" },
@@ -51,7 +52,8 @@ export function showWelcome(root) {
         el("div", { text: "One word per browser tab, like work or video" })),
       el("div", { class: "col" }, el("h3", { text: "Never saved" }),
         el("div", { text: "Which keys you press" }), el("div", { text: "Anything you type" }),
-        el("div", { text: "Mouse positions" }), el("div", { text: "Window titles, addresses, screenshots" }))),
+        el("div", { text: "Mouse positions" }), el("div", { text: "Window titles and addresses (read in memory only, never saved)" }),
+        el("div", { text: "Screenshots" }))),
     mac ? el("div", { class: "card-title", text: "Before it can see anything" }) : null,
     steps,
     el("div", { class: "btn-row" },

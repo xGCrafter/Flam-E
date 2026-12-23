@@ -233,6 +233,16 @@ def test_settings_ignore_bad_values(conn):
     assert Settings(conn).all()["device_brightness"] == 40
 
 
+def test_rescue_and_shield_settings_defaults_and_types(conn):
+    values = Settings(conn).all()
+    assert values["shadow_mode"] is True and values["task_lock"] is True
+    assert values["os_shield"] is False
+    updated = Settings(conn).update({"shadow_mode": "no", "task_lock": 0, "os_shield": "yes"})
+    assert updated["shadow_mode"] is True and updated["task_lock"] is True and updated["os_shield"] is False
+    updated = Settings(conn).update({"shadow_mode": False, "task_lock": False, "os_shield": True})
+    assert updated["shadow_mode"] is False and updated["task_lock"] is False and updated["os_shield"] is True
+
+
 def test_bridge_commands(conn, tmp_path):
     end = demo.seed_day(conn, BASE)
     engine, clock = make_engine(conn, ["focused"], start=end + 60)
