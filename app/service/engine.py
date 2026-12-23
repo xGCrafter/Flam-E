@@ -10,6 +10,7 @@ import csv
 import sqlite3
 
 from app.service import classifier as states
+from app.service.off_task import OffTaskTracker
 from app.service.settings import Settings
 from app.service.task_set import TaskSet
 from focus import categories, nudges, store
@@ -33,7 +34,8 @@ class Engine:
         self.conn = conn
         self.sampler = sampler
         self.clock = clock
-        self.task_set = task_set or TaskSet()
+        self.task_set = task_set if task_set is not None else TaskSet()
+        self.off_task = OffTaskTracker(self.task_set)
         self.settings = Settings(conn)
         self.classifier = classifier or states.RuleClassifier(self.settings.all()["away_after_minutes"] * 60)
         self.window_seconds = window_seconds
@@ -60,6 +62,9 @@ class Engine:
                 store.insert(self.conn, row)
             except sqlite3.Error as error:
                 events.append({"type": "error", "message": "Could not save a window: " + repr(error)})
+            self._track_off_task(row)
+        else:
+            self.off_task.reset()
         if self.watchdog.observe(row) and not paused:
             events.append({"type": "blind", "message": BLIND_MESSAGE})
         if now - self.next_tick < self.window_seconds:
@@ -68,6 +73,14 @@ class Engine:
             self.next_tick = now + self.window_seconds
         events += self.after_window(now)
         return events
+
+    def _track_off_task(self, row) -> None:
+        if self.session_start() is None:
+            self.off_task.reset()
+            return
+        episode = self.off_task.observe(row)
+        if episode is not None:
+            store.set_off_task(self.conn, episode[0], episode[1])
 
     def after_window(self, now: float) -> list[dict]:
         events = []
@@ -155,13 +168,16 @@ class Engine:
         now = self.clock()
         store.start_session(self.conn, now)
         self.task_set.start_session(now)
+        self.off_task.reset()
 
     def end_session(self) -> None:
         store.end_session(self.conn, self.clock())
         self.task_set.end_session()
+        self.off_task.reset()
 
     def pause(self, minutes: float) -> None:
         self.paused_until = self.clock() + minutes * 60
+        self.off_task.reset()
 
     def resume(self) -> None:
         self.paused_until = 0.0

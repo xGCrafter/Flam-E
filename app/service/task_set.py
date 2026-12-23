@@ -71,6 +71,7 @@ class TaskSet:
         self._signatures: set[Signature] = set()
         self._dwell_signature: Signature | None = None
         self._dwell_start: float | None = None
+        self._current: Signature | None = None
 
     def __len__(self) -> int:
         return len(self._signatures)
@@ -96,10 +97,11 @@ class TaskSet:
         category: str | None,
         now: float,
     ) -> None:
+        signature = signature_of(app, host, title)
+        self._current = signature
         if self.is_frozen(now) or category not in QUALIFYING_CATEGORIES:
             self._reset_dwell()
             return
-        signature = signature_of(app, host, title)
         if signature is None:
             self._reset_dwell()
             return
@@ -121,20 +123,28 @@ class TaskSet:
         return True
 
     def matches(self, app: str | None, host: str | None, title: str | None) -> bool:
-        if not self._signatures or app is None:
+        signature = signature_of(app, host, title)
+        return signature is not None and self._matches_signature(signature)
+
+    def current_available(self) -> bool:
+        return self._current is not None
+
+    def current_matches(self) -> bool:
+        return self._current is not None and self._matches_signature(self._current)
+
+    def _matches_signature(self, signature: Signature) -> bool:
+        if not self._signatures or signature.app is None:
             return False
-        if categories.is_browser(app):
-            host = normalize_host(host)
-            words = normalize_title_words(title)
-            if host is None and not words:
+        if categories.is_browser(signature.app):
+            if signature.host is None and not signature.title_words:
                 return False
-            for signature in self._signatures:
-                if host is not None and signature.host == host:
+            for known in self._signatures:
+                if signature.host is not None and known.host == signature.host:
                     return True
-                if words and signature.title_words & words:
+                if signature.title_words and known.title_words & signature.title_words:
                     return True
             return False
-        return any(signature.app == app for signature in self._signatures)
+        return any(known.app == signature.app for known in self._signatures)
 
     def _reset_dwell(self) -> None:
         self._dwell_signature = None

@@ -23,7 +23,8 @@ CREATE TABLE IF NOT EXISTS windows (
     app_category TEXT,
     site_category TEXT,
     phone INTEGER,  -- 0 no, 1 once, 2 a few times; same value for the whole labeled slot
-    activity TEXT  -- what the person said they mostly did: reading, writing, coding...
+    activity TEXT,  -- what the person said they mostly did: reading, writing, coding...
+    off_task INTEGER NOT NULL DEFAULT 0  -- rule-derived database flag; never exported as a label
 );
 CREATE INDEX IF NOT EXISTS windows_start ON windows(start);
 
@@ -69,6 +70,7 @@ NEW_WINDOW_COLUMNS = {
     "site_category": "TEXT",
     "phone": "INTEGER",
     "activity": "TEXT",
+    "off_task": "INTEGER NOT NULL DEFAULT 0",
 }
 
 
@@ -122,6 +124,16 @@ def insert(conn: sqlite3.Connection, row: WindowSummary) -> None:
 
 def all_rows(conn: sqlite3.Connection) -> list[tuple]:
     return conn.execute("SELECT * FROM windows ORDER BY start").fetchall()
+
+
+def set_off_task(conn: sqlite3.Connection, start: float, end: float) -> int:
+    """Mark windows fully inside a qualified off-task episode. Database-only, never exported."""
+    cur = conn.execute(
+        "UPDATE windows SET off_task = 1 WHERE start >= ? AND end <= ?",
+        (start, end),
+    )
+    conn.commit()
+    return cur.rowcount
 
 
 def recent_windows(conn: sqlite3.Connection, since: float) -> list[WindowSummary]:
