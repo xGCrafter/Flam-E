@@ -72,18 +72,29 @@ class TaskSet:
         self._dwell_signature: Signature | None = None
         self._dwell_start: float | None = None
         self._current: Signature | None = None
+        self._enabled = True
 
     def __len__(self) -> int:
         return len(self._signatures)
 
+    def set_enabled(self, on: bool) -> None:
+        self._enabled = bool(on)
+        if not self._enabled:
+            self._signatures.clear()
+            self._current = None
+            self._reset_dwell()
+
     def start_session(self, now: float) -> None:
         self._session_start = now
         self._signatures.clear()
-        self._reset_dwell()
+        self._current = None
+        self._dwell_signature = None
+        self._dwell_start = None
 
     def end_session(self) -> None:
         self._session_start = None
         self._signatures.clear()
+        self._current = None
         self._reset_dwell()
 
     def is_frozen(self, now: float) -> bool:
@@ -99,7 +110,7 @@ class TaskSet:
     ) -> None:
         signature = signature_of(app, host, title)
         self._current = signature
-        if self.is_frozen(now) or category not in QUALIFYING_CATEGORIES:
+        if not self._enabled or self.is_frozen(now) or category not in QUALIFYING_CATEGORIES:
             self._reset_dwell()
             return
         if signature is None:
@@ -114,7 +125,7 @@ class TaskSet:
 
     def allow(self, app: str | None, host: str | None, title: str | None) -> bool:
         """Add a snapshot even after the passive-learning window has closed."""
-        if self._session_start is None:
+        if not self._enabled or self._session_start is None:
             return False
         signature = signature_of(app, host, title)
         if signature is None:
@@ -122,15 +133,26 @@ class TaskSet:
         self._signatures.add(signature)
         return True
 
+    def allow_signature(self, signature: Signature | None) -> bool:
+        if not self._enabled or self._session_start is None or signature is None:
+            return False
+        self._signatures.add(signature)
+        return True
+
+    def current_signature(self) -> Signature | None:
+        return self._current
+
     def matches(self, app: str | None, host: str | None, title: str | None) -> bool:
+        if not self._enabled:
+            return False
         signature = signature_of(app, host, title)
         return signature is not None and self._matches_signature(signature)
 
     def current_available(self) -> bool:
-        return self._current is not None
+        return self._enabled and self._current is not None
 
     def current_matches(self) -> bool:
-        return self._current is not None and self._matches_signature(self._current)
+        return self._enabled and self._current is not None and self._matches_signature(self._current)
 
     def _matches_signature(self, signature: Signature) -> bool:
         if not self._signatures or signature.app is None:

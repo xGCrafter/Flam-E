@@ -67,6 +67,15 @@ class Bridge:
         if command == "nudge_feedback":
             engine.nudge_feedback(int(message["id"]), bool(message["fair"]))
             return []
+        if command == "rescue_response":
+            response = message.get("response")
+            if not isinstance(response, str):
+                return [{"type": "error", "message": "rescue response must be a string",
+                         "command": command}]
+            try:
+                return engine.respond_rescue(response)
+            except ValueError as error:
+                return [{"type": "error", "message": str(error), "command": command}]
         if command == "delete_recent":
             deleted = engine.delete_recent(float(message.get("minutes", 30)))
             return [{"type": "deleted", "rows": deleted}]

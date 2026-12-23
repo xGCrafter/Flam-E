@@ -11,6 +11,7 @@ import sqlite3
 
 from app.service import classifier as states
 from app.service.off_task import OffTaskTracker
+from app.service.rescue import RescueService
 from app.service.settings import Settings
 from app.service.task_set import TaskSet
 from focus import categories, nudges, store
@@ -37,6 +38,8 @@ class Engine:
         self.task_set = task_set if task_set is not None else TaskSet()
         self.off_task = OffTaskTracker(self.task_set)
         self.settings = Settings(conn)
+        self.task_set.set_enabled(self.settings.all()["task_lock"])
+        self.rescue = RescueService(self.task_set, self.settings)
         self.classifier = classifier or states.RuleClassifier(self.settings.all()["away_after_minutes"] * 60)
         self.window_seconds = window_seconds
         self.watchdog = NoInputWatchdog()
@@ -57,12 +60,13 @@ class Engine:
             return events
         row = self.sampler.tick()
         paused = self.is_paused(now)
+        eligible = False
         if not paused:
             try:
                 store.insert(self.conn, row)
             except sqlite3.Error as error:
                 events.append({"type": "error", "message": "Could not save a window: " + repr(error)})
-            self._track_off_task(row)
+            eligible = self._track_off_task(row)
         else:
             self.off_task.reset()
         if self.watchdog.observe(row) and not paused:
@@ -71,16 +75,38 @@ class Engine:
             self.next_tick += self.window_seconds
         else:
             self.next_tick = now + self.window_seconds
+        if not paused:
+            events += self.maybe_rescue(now, eligible)
         events += self.after_window(now)
         return events
 
-    def _track_off_task(self, row) -> None:
-        if self.session_start() is None:
+    def _track_off_task(self, row) -> bool:
+        if self.session_start() is None or not self.settings.all()["task_lock"]:
             self.off_task.reset()
-            return
+            return False
         episode = self.off_task.observe(row)
         if episode is not None:
             store.set_off_task(self.conn, episode[0], episode[1])
+            return True
+        return False
+
+    def maybe_rescue(self, now: float, eligible: bool) -> list[dict]:
+        if not eligible or self.session_start() is None or self.paused_by(now):
+            return []
+        offer = self.rescue.consider(now, eligible=True)
+        if offer is None:
+            return []
+        event_name = "would_offer" if offer.shadow else "offered"
+        rescue_id = store.log_rescue_event(self.conn, now, event_name)
+        if offer.shadow:
+            return []
+        return [{
+            "type": "rescue",
+            "id": rescue_id,
+            "window_label": offer.label,
+            "prompt": "Still on task?",
+            "actions": ["Take me back", "I'm fine", "Allow this"],
+        }]
 
     def after_window(self, now: float) -> list[dict]:
         events = []
@@ -123,6 +149,7 @@ class Engine:
             "session_start": self.session_start(),
             "paused_until": self.paused_until if now < self.paused_until else None,
             "meeting": self.meeting,
+            "rescue": self.rescue.state,
             "stats": self.stats(windows, now),
             "now": now,
         }
@@ -169,11 +196,21 @@ class Engine:
         store.start_session(self.conn, now)
         self.task_set.start_session(now)
         self.off_task.reset()
+        self.rescue.start_session(now)
 
     def end_session(self) -> None:
         store.end_session(self.conn, self.clock())
         self.task_set.end_session()
         self.off_task.reset()
+        self.rescue.end_session()
+
+    def respond_rescue(self, response: str) -> list[dict]:
+        now = self.clock()
+        outcome = self.rescue.respond(now, response)
+        store.log_rescue_event(self.conn, now, outcome.event)
+        if outcome.snapshot is not None:
+            self.task_set.allow_signature(outcome.snapshot)
+        return [self.state_event(now)]
 
     def pause(self, minutes: float) -> None:
         self.paused_until = self.clock() + minutes * 60
@@ -198,6 +235,10 @@ class Engine:
         values = self.settings.update(changes)
         if isinstance(self.classifier, states.RuleClassifier):
             self.classifier.away_after_seconds = values["away_after_minutes"] * 60
+        self.task_set.set_enabled(values["task_lock"])
+        if not values["task_lock"]:
+            self.off_task.reset()
+            self.rescue.end_session()
         return values
 
     def nudge_feedback(self, nudge_id: int, fair: bool) -> None:
@@ -207,12 +248,14 @@ class Engine:
         cutoff = self.clock() - minutes * 60
         cur = self.conn.execute("DELETE FROM windows WHERE end >= ?", (cutoff,))
         self.conn.execute("DELETE FROM nudges WHERE ts >= ?", (cutoff,))
+        self.conn.execute("DELETE FROM rescue_events WHERE ts >= ?", (cutoff,))
         self.conn.commit()
         return cur.rowcount
 
     def delete_all(self) -> int:
         cur = self.conn.execute("DELETE FROM windows")
         self.conn.execute("DELETE FROM nudges")
+        self.conn.execute("DELETE FROM rescue_events")
         self.conn.execute("DELETE FROM sessions")
         self.conn.commit()
         return cur.rowcount

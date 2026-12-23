@@ -60,6 +60,12 @@ CREATE TABLE IF NOT EXISTS meta (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+-- Rescue offers and responses. Deliberately no titles, hosts or app names.
+CREATE TABLE IF NOT EXISTS rescue_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts REAL NOT NULL,
+    event TEXT NOT NULL
+);
 """
 
 # Columns added after the first version. Old database files get them when opened.
@@ -178,6 +184,14 @@ def set_nudge_feedback(conn: sqlite3.Connection, nudge_id: int, fair: bool) -> N
 
 def last_nudge_time(conn: sqlite3.Connection) -> float | None:
     return conn.execute("SELECT MAX(ts) FROM nudges").fetchone()[0]
+
+
+# ---- rescue events ---------------------------------------------------------
+
+def log_rescue_event(conn: sqlite3.Connection, ts: float, event: str) -> int:
+    cur = conn.execute("INSERT INTO rescue_events (ts, event) VALUES (?, ?)", (ts, event))
+    conn.commit()
+    return int(cur.lastrowid)
 
 
 # ---- sessions --------------------------------------------------------------
