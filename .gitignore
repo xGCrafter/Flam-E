@@ -45,3 +45,6 @@ app/desktop/dist/
 
 # Trained models and reports are made by train/run.py
 models/
+
+# Simulator native test build output
+sim/.build/
