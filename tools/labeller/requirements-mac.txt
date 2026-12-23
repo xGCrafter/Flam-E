@@ -1,4 +1,0 @@
-pynput
-rumps
-pyobjc-framework-Quartz
-pyobjc-framework-Cocoa

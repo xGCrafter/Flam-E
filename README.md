@@ -29,7 +29,7 @@ For now the PC app uses simple rules to decide the state. The check-ins turn tho
 - `engine/` and `render/` contain the C++17 mood engine and fire renderer. They run on the laptop and have native tests.
 - `sim/` replays the real C++ engine over random sessions. In the current report, 1,000 sessions (167 simulated hours) reach all 8 moods with no stuck reactions and no sleep-rule failures.
 - `focus/` is the local sensor. It stores 5 second windows with counts and timings, app names, one category word for a website, and check-in answers.
-- `tools/labeller/` is the one week pilot app for macOS (menu bar) and Windows (tray). It has sessions, check-ins, drift warnings, meeting mode, pause, a 25 second self test, and a CSV export after 7 days.
+- The one week pilot labeller lives in its own repository: [Flam-E-labeller](https://github.com/xGCrafter/Flam-E-labeller).
 - GitHub Actions runs the tests and builds unsigned packages for macOS (Apple silicon and Intel) and Windows.
 
 The Mac app still needs a real permissions test, and the Windows build needs a smoke test on a separate PC. The pilot builds are unsigned, so the first launch needs "Open Anyway" on macOS or "More info" then "Run anyway" on Windows.

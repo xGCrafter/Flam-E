@@ -52,19 +52,6 @@ def start_listener(make_listener, tries: int = 3, wait: float = 0.3):
     raise RuntimeError("could not start the keyboard or mouse listener: " + last_problem)
 
 
-def missing_permissions() -> tuple[bool, bool] | None:
-    """(Accessibility missing, Input Monitoring missing), or None if a Mac cannot tell."""
-    if sys.platform != "darwin":
-        return None
-    try:
-        from HIServices import AXIsProcessTrusted
-        from Quartz import CGPreflightListenEventAccess
-
-        return (not bool(AXIsProcessTrusted()), not bool(CGPreflightListenEventAccess()))
-    except Exception:
-        return None
-
-
 def start_input_listeners(recorder: InputRecorder) -> list[object]:
     """Start key and mouse listeners in background threads. Returns them so the caller can stop them."""
     from pynput import keyboard, mouse  # imported here so tests never need pynput

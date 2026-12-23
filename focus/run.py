@@ -6,10 +6,11 @@ Stops on Ctrl+C. Writes one row per window (default 5 s) to a local SQLite file.
 from __future__ import annotations
 
 import argparse
+import sys
 import time
 
 from focus import store
-from focus.sampler import FocusSampler, InputRecorder
+from focus.sampler import FocusSampler, InputRecorder, NoInputWatchdog
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -33,6 +34,7 @@ def main() -> None:
     conn = store.connect(args.db)
     print(f"Logging to {args.db} every {args.window:g} s. Ctrl+C to stop.")
 
+    watchdog = NoInputWatchdog()
     next_tick = time.time() + args.window
     try:
         while True:
@@ -41,6 +43,13 @@ def main() -> None:
             if now >= next_tick:
                 row = sampler.tick()
                 store.insert(conn, row)
+                if watchdog.observe(row):
+                    print(
+                        "focus: no key or mouse events for a while. If you have been using the "
+                        "computer, grant Accessibility and Input Monitoring to this terminal "
+                        "(System Settings > Privacy & Security), then restart the terminal.",
+                        file=sys.stderr,
+                    )
                 # Keep the 5 s grid when on time. After Mac sleep or a long pause (a full
                 # window or more behind), restart from now so we do not emit a burst of
                 # tiny catch-up windows.

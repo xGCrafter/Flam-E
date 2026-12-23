@@ -205,11 +205,11 @@ TITLE_WORDS = [
     ("youtube", VIDEO), ("netflix", VIDEO), ("twitch", VIDEO), ("hotstar", VIDEO),
     ("jiocinema", VIDEO), ("sonyliv", VIDEO), ("zee5", VIDEO), ("mx player", VIDEO),
     ("disney+", VIDEO), ("vimeo", VIDEO), ("dailymotion", VIDEO), ("crunchyroll", VIDEO),
-    ("hulu", VIDEO), ("hbo max", VIDEO), ("bilibili", VIDEO),
+    ("hulu", VIDEO), ("hbo max", VIDEO), ("bilibili", VIDEO), 
     ("anime", VIDEO), ("fmovies", VIDEO), ("123movies", VIDEO), ("movies", VIDEO),
     # music
     ("spotify", MUSIC), ("soundcloud", MUSIC), ("jiosaavn", MUSIC), ("gaana", MUSIC),
-    ("wynk", MUSIC), ("deezer", MUSIC), ("bandcamp", MUSIC),
+    ("wynk", MUSIC), ("deezer", MUSIC), ("bandcamp", MUSIC), 
     # social
     ("instagram", SOCIAL), ("facebook", SOCIAL), ("reddit", SOCIAL), ("tiktok", SOCIAL),
     ("snapchat", SOCIAL), ("linkedin", SOCIAL), ("pinterest", SOCIAL), ("threads", SOCIAL),

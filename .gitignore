@@ -39,12 +39,9 @@ AppData/Roaming/Flam-E/
 *.sqlite-wal
 *.sqlite-shm
 
-# Internal notes and reference material (not part of the public repo)
-/docs/
-/COMMITS.md
-*.md
-!/README.md
+# Desktop app
+app/desktop/node_modules/
+app/desktop/dist/
 
-# Simulator build output
-/sim/.build/
-/sim/.venv/
+# Trained models and reports are made by train/run.py
+models/

@@ -124,7 +124,11 @@ class FocusSampler:
 
 
 class NoInputWatchdog:
-    """Says once when many windows in a row have no key or mouse events."""
+    """Says once when many windows in a row have no key or mouse events.
+
+    That pattern usually means the OS permissions are missing (everything then
+    looks idle), not that the person really did nothing.
+    """
 
     def __init__(self, windows: int = 6) -> None:
         self._windows = windows

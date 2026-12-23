@@ -27,20 +27,21 @@ jobs:
             focus/requirements-dev.txt
             focus/requirements.txt
             sim/requirements.txt
+            train/requirements.txt
       - name: Install dependencies
         shell: bash
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r focus/requirements-dev.txt
           if [ "$RUNNER_OS" = "macOS" ]; then
-            python -m pip install -r sim/requirements.txt
+            python -m pip install -r sim/requirements.txt -r train/requirements.txt
           fi
       - name: Test macOS
         if: runner.os == 'macOS'
         run: python -m pytest -q
       - name: Test Windows
         if: runner.os == 'Windows'
-        run: python -m pytest -q focus tools/labeller
+        run: python -m pytest -q focus app
 
   native:
     name: C++ native tests
