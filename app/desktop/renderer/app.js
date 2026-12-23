@@ -153,6 +153,10 @@ on((message) => {
     showBanner(message.message, Boolean(message.fatal));
   }
   if (message.type === "state" && message.rescue !== "offered") hideRescue();
+  if (message.type === "state" && message.quiet) {
+    toast.hidden = true;
+    hideRescue();
+  }
   if (message.type === "state" && state.engineError) {
     change({ engineError: false });
     banner.hidden = true;

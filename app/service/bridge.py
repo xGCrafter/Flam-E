@@ -76,6 +76,11 @@ class Bridge:
                 return engine.respond_rescue(response)
             except ValueError as error:
                 return [{"type": "error", "message": str(error), "command": command}]
+        if command == "shield_off":
+            return engine.shield_off()
+        if command == "shutdown":
+            engine.shutdown()
+            return []
         if command == "delete_recent":
             deleted = engine.delete_recent(float(message.get("minutes", 30)))
             return [{"type": "deleted", "rows": deleted}]

@@ -65,6 +65,10 @@ def main() -> None:
     try:
         bridge.run_forever(engine)
     finally:
+        try:
+            engine.shutdown()
+        except Exception:
+            pass
         for listener in listeners:
             try:
                 listener.stop()

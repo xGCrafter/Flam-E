@@ -35,7 +35,7 @@ export function inPreview() {
 
 // Commands that only change what the window shows. In preview the sample day answers them.
 const VIEW_COMMANDS = new Set(["get_state", "get_day", "get_week", "start_session", "end_session",
-  "pause", "resume", "meeting", "rescue_response"]);
+  "pause", "resume", "meeting", "rescue_response", "shield_off"]);
 
 export function send(command) {
   if (!window.flame || (preview && VIEW_COMMANDS.has(command.cmd))) answerMock(command);
@@ -125,7 +125,11 @@ function answerMock(command) {
     };
     if (answers[command.response]) live.rescue = answers[command.response];
   }
-  if (["start_session", "end_session", "pause", "resume", "meeting", "rescue_response", "get_state"].includes(name)) emit({ ...live });
+  if (name === "shield_off") {
+    live.shield = false;
+    live.quiet = false;
+  }
+  if (["start_session", "end_session", "pause", "resume", "meeting", "rescue_response", "shield_off", "get_state"].includes(name)) emit({ ...live });
   if (name === "get_day") emit({ type: "day", day: mock.day.day, cells: mock.day.cells });
   if (name === "get_week") emit(mock.week);
   if (!window.flame) {

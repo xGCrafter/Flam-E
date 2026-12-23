@@ -39,7 +39,7 @@ export function mount(root) {
       col(
         toggle("open_at_login", "Open at login", "Starts in the tray when you sign in"),
         toggle("mirror_to_device", "Mirror to the ESP32", "Only matters if you connect the device"),
-        toggle("os_shield", "OS Do Not Disturb / Focus Assist", "Opt-in. Only silences other apps if the system allows it; otherwise Flam-E can only silence its own cards. Failures are reported."),
+        toggle("os_shield", "OS Do Not Disturb / Focus Assist", "Opt-in. During a shield Flam-E can only silence its own cards and growls. Other apps' notifications stay on unless the system allows Do Not Disturb / Focus Assist. Failures are reported and fall back to in-app quiet."),
         el("div", { class: "card" }, el("div", { class: "card-title", text: "What gets recorded" }),
           el("div", { class: "recorded" },
             el("div", { class: "col" }, el("h3", { class: "saved", text: "Saved" }),

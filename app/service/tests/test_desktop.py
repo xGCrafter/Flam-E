@@ -17,7 +17,8 @@ def test_settings_expose_rescue_and_shield_toggles() -> None:
     assert 'toggle("task_lock"' in settings
     assert 'toggle("shadow_mode"' in settings
     assert 'toggle("os_shield"' in settings
-    assert "silence its own cards" in settings
+    assert "only silence its own cards and growls" in settings
+    assert "Other apps' notifications stay on" in settings
     assert "read in memory only, never saved" in settings
     welcome = read("renderer/welcome.js")
     assert "Automation" in welcome and "Firefox does not provide a site host" in welcome
@@ -32,7 +33,10 @@ def test_rescue_card_contract_and_single_tray() -> None:
     main = read("main.js")
     assert main.count("new Tray(") == 1
     assert "shield_off" in main
+    assert 'cmd: "shutdown"' in main
     assert "Flow shield on" in main and "Rescue quiet" in main
+    today = read("renderer/pages/today.js")
+    assert "Flow shield on" in today
 
 
 def test_mock_data_has_new_settings_and_states() -> None:
@@ -42,3 +46,4 @@ def test_mock_data_has_new_settings_and_states() -> None:
     assert data["settings"]["os_shield"] is False
     assert data["live"]["rescue"] == "watching"
     assert data["live"]["shield"] is False
+    assert data["live"]["quiet"] is False

@@ -90,6 +90,12 @@ class RescueService:
         self._pending = None
         self._pending_label = None
 
+    def cancel_open(self) -> None:
+        if self.state == OFFERED:
+            self.state = WATCHING
+            self._pending = None
+            self._pending_label = None
+
     def consider(self, now: float, eligible: bool) -> Offer | None:
         values = self.settings.all()
         if not values["task_lock"] or not eligible:

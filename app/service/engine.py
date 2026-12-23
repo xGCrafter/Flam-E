@@ -13,6 +13,7 @@ from app.service import classifier as states
 from app.service.off_task import OffTaskTracker
 from app.service.rescue import RescueService
 from app.service.settings import Settings
+from app.service.shield import FlowShield
 from app.service.task_set import TaskSet
 from focus import categories, nudges, store
 from focus.sampler import FocusSampler, NoInputWatchdog
@@ -31,7 +32,8 @@ BLIND_MESSAGE = (
 
 class Engine:
     def __init__(self, conn: sqlite3.Connection, sampler: FocusSampler, clock, classifier=None,
-                 window_seconds: float = WINDOW_SECONDS, task_set: TaskSet | None = None) -> None:
+                 window_seconds: float = WINDOW_SECONDS, task_set: TaskSet | None = None,
+                 os_quiet=None) -> None:
         self.conn = conn
         self.sampler = sampler
         self.clock = clock
@@ -40,6 +42,7 @@ class Engine:
         self.settings = Settings(conn)
         self.task_set.set_enabled(self.settings.all()["task_lock"])
         self.rescue = RescueService(self.task_set, self.settings)
+        self.shield = FlowShield(conn, self.settings, os_quiet)
         self.classifier = classifier or states.RuleClassifier(self.settings.all()["away_after_minutes"] * 60)
         self.window_seconds = window_seconds
         self.watchdog = NoInputWatchdog()
@@ -53,7 +56,7 @@ class Engine:
     # ---- called about once a second --------------------------------------
 
     def tick(self) -> list[dict]:
-        events: list[dict] = []
+        events: list[dict] = self.shield.drain_events()
         self.sampler.poll_app()
         now = self.clock()
         if now < self.next_tick:
@@ -77,7 +80,7 @@ class Engine:
             self.next_tick = now + self.window_seconds
         if not paused:
             events += self.maybe_rescue(now, eligible)
-        events += self.after_window(now)
+        events += self.after_window(now, paused)
         return events
 
     def _track_off_task(self, row) -> bool:
@@ -91,7 +94,7 @@ class Engine:
         return False
 
     def maybe_rescue(self, now: float, eligible: bool) -> list[dict]:
-        if not eligible or self.session_start() is None or self.paused_by(now):
+        if self.shield.active or not eligible or self.session_start() is None or self.paused_by(now):
             return []
         offer = self.rescue.consider(now, eligible=True)
         if offer is None:
@@ -108,9 +111,15 @@ class Engine:
             "actions": ["Take me back", "I'm fine", "Allow this"],
         }]
 
-    def after_window(self, now: float) -> list[dict]:
+    def after_window(self, now: float, paused: bool = False) -> list[dict]:
         events = []
         windows = store.recent_windows(self.conn, now - LOOKBACK)
+        self.state = self.classifier.classify(windows, now, self.grumpy_until)
+        was_active = self.shield.active
+        self.shield.observe(now, states.AWAY if paused else self.state)
+        if not was_active and self.shield.active:
+            self.rescue.cancel_open()
+        events += self.shield.drain_events()
         nudge = self.maybe_warn(windows, now)
         if nudge is not None:
             events.append(nudge)
@@ -121,7 +130,7 @@ class Engine:
 
     def maybe_warn(self, windows, now: float) -> dict | None:
         values = self.settings.all()
-        if not values["warnings"] or self.paused_by(now) or self.session_start() is None:
+        if self.shield.active or not values["warnings"] or self.paused_by(now) or self.session_start() is None:
             return None
         if self.state == states.AWAY:
             return None
@@ -150,6 +159,9 @@ class Engine:
             "paused_until": self.paused_until if now < self.paused_until else None,
             "meeting": self.meeting,
             "rescue": self.rescue.state,
+            "shield": self.shield.active,
+            "quiet": self.shield.quiet,
+            "shield_error": self.shield.error,
             "stats": self.stats(windows, now),
             "now": now,
         }
@@ -197,12 +209,15 @@ class Engine:
         self.task_set.start_session(now)
         self.off_task.reset()
         self.rescue.start_session(now)
+        self.shield.start_session(now)
 
     def end_session(self) -> None:
-        store.end_session(self.conn, self.clock())
+        now = self.clock()
+        store.end_session(self.conn, now)
         self.task_set.end_session()
         self.off_task.reset()
         self.rescue.end_session()
+        self.shield.end_session(now)
 
     def respond_rescue(self, response: str) -> list[dict]:
         now = self.clock()
@@ -212,9 +227,15 @@ class Engine:
             self.task_set.allow_signature(outcome.snapshot)
         return [self.state_event(now)]
 
+    def shield_off(self) -> list[dict]:
+        now = self.clock()
+        self.shield.manual_off(now)
+        return self.shield.drain_events() + [self.state_event(now)]
+
     def pause(self, minutes: float) -> None:
         self.paused_until = self.clock() + minutes * 60
         self.off_task.reset()
+        self.shield.pause(self.clock())
 
     def resume(self) -> None:
         self.paused_until = 0.0
@@ -239,7 +260,11 @@ class Engine:
         if not values["task_lock"]:
             self.off_task.reset()
             self.rescue.end_session()
+        self.shield.settings_changed(self.clock())
         return values
+
+    def shutdown(self) -> None:
+        self.shield.shutdown(self.clock())
 
     def nudge_feedback(self, nudge_id: int, fair: bool) -> None:
         store.set_nudge_feedback(self.conn, nudge_id, fair)

@@ -222,7 +222,14 @@ if (!gotLock) {
   app.on("activate", showWindow);
   app.on("before-quit", () => {
     quitting = true;
-    if (engine) engine.stdin.end();
+    if (engine) {
+      try {
+        engine.stdin.write(JSON.stringify({ cmd: "shutdown" }) + "\n");
+      } catch (error) {
+        // engine is already gone; the next launch restores any OS quiet state
+      }
+      engine.stdin.end();
+    }
   });
   app.on("window-all-closed", () => {});
 }

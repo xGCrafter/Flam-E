@@ -53,7 +53,9 @@ export function mount(root) {
     eyebrow.textContent = live.session_start ? "Session since " + clock(live.session_start) : "No session running";
     word.textContent = live.paused_until ? "Paused" : live.word;
     detail.textContent = live.detail;
-    says.textContent = SAYS[live.state] || "";
+    says.textContent = live.shield
+      ? "Flow shield on. Flam-E is keeping its own cards and growls quiet."
+      : (SAYS[live.state] || "");
     values.keys.textContent = live.stats.keys_per_min;
     values.switches.textContent = live.stats.switches;
     values.idle.textContent = live.stats.idle_percent + "%";
