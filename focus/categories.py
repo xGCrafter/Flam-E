@@ -502,19 +502,27 @@ def app_category(app_name: str | None) -> str | None:
     return OTHER
 
 
-def site_category(url: str | None) -> str | None:
-    """Category of a web address, or None if there is no address.
-
-    Only the host name is looked at. Nothing from the address is kept.
-    """
+def host_from_url(url: str | None) -> str | None:
+    """Normalised host name from a web address, or None if there is no host."""
     if not url:
         return None
     text = url.strip().lower()
     if "://" in text:
         text = text.split("://", 1)[1]
-    host = text.split("/", 1)[0].split("?", 1)[0].split(":", 1)[0]
+    host = text.split("/", 1)[0].split("?", 1)[0].split("#", 1)[0].split(":", 1)[0]
     if host.startswith("www."):
         host = host[4:]
+    return host or None
+
+
+def site_category(url: str | None) -> str | None:
+    """Category of a web address, or None if there is no address.
+
+    Only the host name is looked at. Nothing from the address is kept.
+    """
+    host = host_from_url(url)
+    if host is None:
+        return None
     parts = host.split(".")
     for i in range(len(parts) - 1):  # most specific first: docs.google.com, then google.com
         domain = ".".join(parts[i:])

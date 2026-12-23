@@ -11,6 +11,7 @@ import time
 
 from app.service import bridge, demo
 from app.service.engine import Engine
+from app.service.task_set import TaskSet
 from focus import store
 from focus.sampler import FocusSampler, InputRecorder
 
@@ -38,6 +39,7 @@ def main() -> None:
     args = parse_args()
     conn = store.connect(args.db)
     listeners = []
+    task_set = TaskSet()
     if args.demo:
         sampler = demo.DemoSampler(time.time)
     else:
@@ -47,12 +49,19 @@ def main() -> None:
             sys.exit(2)
         recorder = InputRecorder()
         listeners = sources.start_input_listeners(recorder)
-        sampler = FocusSampler(recorder, sources.frontmost_app, time.time, site_source=sources.site_category_for)
+        sampler = FocusSampler(
+            recorder,
+            sources.frontmost_app,
+            time.time,
+            context_source=sources.window_context_for,
+            context_hook=task_set.observe,
+        )
     brain = None
     if args.model:
         from app.service import learned
         brain = learned.LearnedClassifier(learned.load(args.model))
-    engine = Engine(conn, sampler, time.time, classifier=brain, window_seconds=args.window)
+    engine = Engine(conn, sampler, time.time, classifier=brain, window_seconds=args.window,
+                    task_set=task_set)
     try:
         bridge.run_forever(engine)
     finally:

@@ -94,11 +94,21 @@ def _front_window_title() -> str | None:
         return None
 
 
-def site_category_for(app_name: str | None) -> str | None:
-    """Category word for the front browser tab (guessed from the window title), or None.
+def window_context_for(app_name: str | None, on_context=None) -> str | None:
+    """Read the browser window title, hand it to an in-memory callback, and return only a category.
 
-    The title never leaves this function.
+    The title never leaves this call except through the in-memory callback; it is not logged,
+    returned or stored.
     """
     if sys.platform != "win32" or not categories.is_browser(app_name):
         return None
-    return categories.category_from_title(_front_window_title())
+    title = _front_window_title()
+    value = categories.category_from_title(title)
+    if on_context is not None:
+        on_context(app_name, None, title, value)
+    return value
+
+
+def site_category_for(app_name: str | None) -> str | None:
+    """Category word for the front browser tab (guessed from the window title), or None."""
+    return window_context_for(app_name)

@@ -66,12 +66,18 @@ class FocusSampler:
         app_source: Callable[[], str | None],
         clock: Callable[[], float],
         site_source: Callable[[str], str | None] | None = None,
+        context_source: Callable[[str | None, Callable[[str | None, str | None, str | None, str | None], None] | None], str | None] | None = None,
+        context_hook: Callable[[str | None, str | None, str | None, str | None, float], None] | None = None,
     ) -> None:
         """site_source(app_name) returns a category word for the current browser tab (or None).
 
-        It is only called while a browser is the frontmost app.
+        context_source(app_name, on_context) reads an ephemeral host/title and hands it to
+        on_context in memory while returning only the category word. context_hook receives the
+        in-memory context for matching and never gets a place to persist it.
         """
         self._site_source = site_source
+        self._context_source = context_source
+        self._context_hook = context_hook
         self._last_site: str | None = None
         self._recorder = recorder
         self._app_source = app_source
@@ -87,10 +93,24 @@ class FocusSampler:
             self._switches += 1
         if app is not None:
             self._last_app = app
-        if self._site_source is not None and categories.is_browser(self._last_app):
-            self._last_site = self._site_source(self._last_app)
+        app = self._last_app
+        now = self._clock()
+        if categories.is_browser(app):
+            if self._context_source is not None:
+                if self._context_hook is not None:
+                    def relay(name, host, title, category, _now=now):
+                        self._context_hook(name, host, title, category, _now)
+                    self._last_site = self._context_source(app, relay)
+                else:
+                    self._last_site = self._context_source(app, None)
+            else:
+                self._last_site = self._site_source(app) if self._site_source is not None else None
+                if self._context_hook is not None:
+                    self._context_hook(app, None, None, self._last_site, now)
         else:
             self._last_site = None
+            if self._context_hook is not None:
+                self._context_hook(app, None, None, categories.app_category(app), now)
 
     def tick(self) -> WindowSummary:
         now = self._clock()

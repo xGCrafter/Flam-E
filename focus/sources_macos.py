@@ -121,29 +121,27 @@ _FIREFOX = ('tell application "System Events" to get name of front window of '
             '(first application process whose frontmost is true)')
 _CHROMIUM = 'tell application "{}" to get URL of active tab of front window'
 
-_site_cache: dict[str, object] = {"time": 0.0, "app": None, "value": None}
 _site_warned = False
 
 
-def site_category_for(app_name: str | None) -> str | None:
-    """Category word for the front tab of the given browser, or None if it cannot be read.
+def window_context_for(app_name: str | None, on_context=None) -> str | None:
+    """Read the current browser host/title, hand it to an in-memory callback, and return only a category.
 
-    Asks the browser at most once every 2 seconds. The web address stays inside this
-    function: only the category word leaves it.
+    The raw host and title stay inside this call. The callback is never given anything to store,
+    and this function returns only the category word. Errors and warnings never include the raw
+    host or title.
     """
     global _site_warned
     if app_name is None or not categories.is_browser(app_name):
         return None
-    now = time.time()
-    if _site_cache["app"] == app_name and now - float(_site_cache["time"]) < 2.0:
-        return _site_cache["value"]  # type: ignore[return-value]
-
     if app_name == "Safari":
         script = _SAFARI
     elif app_name == "Firefox":
         script = _FIREFOX
     else:
         script = _CHROMIUM.format(app_name)
+    host = None
+    title = None
     value = None
     try:
         result = subprocess.run(
@@ -152,8 +150,10 @@ def site_category_for(app_name: str | None) -> str | None:
         if result.returncode == 0:
             text = result.stdout.strip()
             if app_name == "Firefox":
-                value = categories.category_from_title(text)
+                title = text or None
+                value = categories.category_from_title(title)
             else:
+                host = categories.host_from_url(text)
                 value = categories.site_category(text)
         elif not _site_warned:
             _site_warned = True
@@ -161,7 +161,11 @@ def site_category_for(app_name: str | None) -> str | None:
                   + app_name + " in Privacy & Security > Automation.", file=sys.stderr)
     except (OSError, subprocess.TimeoutExpired):
         pass
-    _site_cache["time"] = now
-    _site_cache["app"] = app_name
-    _site_cache["value"] = value
+    if on_context is not None:
+        on_context(app_name, host, title, value)
     return value
+
+
+def site_category_for(app_name: str | None) -> str | None:
+    """Category word for the front tab of the given browser, or None if it cannot be read."""
+    return window_context_for(app_name)

@@ -1,0 +1,141 @@
+"""In-memory task signatures for the current focus session.
+
+Nothing here is persisted. Signatures hold only an app name, a normalised host, and
+normalised title words; raw window titles are never stored.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+from focus import categories
+
+LEARN_SECONDS = 180.0
+DWELL_SECONDS = 30.0
+QUALIFYING_CATEGORIES = frozenset({
+    categories.WORK, categories.REFERENCE, categories.LEARNING, categories.AI,
+})
+
+_WORD = re.compile(r"[a-z0-9]+")
+_STOP_WORDS = frozenset({
+    "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "in", "is", "it",
+    "of", "on", "or", "that", "the", "this", "to", "with", "your", "you",
+    "chrome", "chromium", "firefox", "mozilla", "safari", "edge", "brave", "opera",
+    "vivaldi", "google", "microsoft", "browser", "window", "tab",
+})
+
+
+def normalize_host(host: str | None) -> str | None:
+    if not host:
+        return None
+    value = host.strip().lower().strip(".")
+    if value.startswith("www."):
+        value = value[4:]
+    return value or None
+
+
+def normalize_title_words(title: str | None) -> frozenset[str]:
+    if not title:
+        return frozenset()
+    return frozenset(
+        word for word in _WORD.findall(title.lower())
+        if len(word) > 1 and word not in _STOP_WORDS
+    )
+
+
+@dataclass(frozen=True)
+class Signature:
+    app: str | None
+    host: str | None
+    title_words: frozenset[str]
+
+
+def signature_of(app: str | None, host: str | None, title: str | None) -> Signature | None:
+    app = app or None
+    host = normalize_host(host)
+    words = normalize_title_words(title)
+    if categories.is_browser(app):
+        if host is None and not words:
+            return None
+    elif app is None:
+        return None
+    return Signature(app=app, host=host, title_words=words)
+
+
+class TaskSet:
+    """Learns a session task from qualified dwell, then matches windows in memory."""
+
+    def __init__(self) -> None:
+        self._session_start: float | None = None
+        self._signatures: set[Signature] = set()
+        self._dwell_signature: Signature | None = None
+        self._dwell_start: float | None = None
+
+    def __len__(self) -> int:
+        return len(self._signatures)
+
+    def start_session(self, now: float) -> None:
+        self._session_start = now
+        self._signatures.clear()
+        self._reset_dwell()
+
+    def end_session(self) -> None:
+        self._session_start = None
+        self._signatures.clear()
+        self._reset_dwell()
+
+    def is_frozen(self, now: float) -> bool:
+        return self._session_start is None or now - self._session_start >= LEARN_SECONDS
+
+    def observe(
+        self,
+        app: str | None,
+        host: str | None,
+        title: str | None,
+        category: str | None,
+        now: float,
+    ) -> None:
+        if self.is_frozen(now) or category not in QUALIFYING_CATEGORIES:
+            self._reset_dwell()
+            return
+        signature = signature_of(app, host, title)
+        if signature is None:
+            self._reset_dwell()
+            return
+        if signature != self._dwell_signature:
+            self._dwell_signature = signature
+            self._dwell_start = now
+            return
+        if self._dwell_start is not None and now - self._dwell_start >= DWELL_SECONDS:
+            self._signatures.add(signature)
+
+    def allow(self, app: str | None, host: str | None, title: str | None) -> bool:
+        """Add a snapshot even after the passive-learning window has closed."""
+        if self._session_start is None:
+            return False
+        signature = signature_of(app, host, title)
+        if signature is None:
+            return False
+        self._signatures.add(signature)
+        return True
+
+    def matches(self, app: str | None, host: str | None, title: str | None) -> bool:
+        if not self._signatures or app is None:
+            return False
+        if categories.is_browser(app):
+            host = normalize_host(host)
+            words = normalize_title_words(title)
+            if host is None and not words:
+                return False
+            for signature in self._signatures:
+                if host is not None and signature.host == host:
+                    return True
+                if words and signature.title_words & words:
+                    return True
+            return False
+        return any(signature.app == app for signature in self._signatures)
+
+    def _reset_dwell(self) -> None:
+        self._dwell_signature = None
+        self._dwell_start = None

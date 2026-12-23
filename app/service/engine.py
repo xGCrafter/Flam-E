@@ -11,6 +11,7 @@ import sqlite3
 
 from app.service import classifier as states
 from app.service.settings import Settings
+from app.service.task_set import TaskSet
 from focus import categories, nudges, store
 from focus.sampler import FocusSampler, NoInputWatchdog
 
@@ -28,10 +29,11 @@ BLIND_MESSAGE = (
 
 class Engine:
     def __init__(self, conn: sqlite3.Connection, sampler: FocusSampler, clock, classifier=None,
-                 window_seconds: float = WINDOW_SECONDS) -> None:
+                 window_seconds: float = WINDOW_SECONDS, task_set: TaskSet | None = None) -> None:
         self.conn = conn
         self.sampler = sampler
         self.clock = clock
+        self.task_set = task_set or TaskSet()
         self.settings = Settings(conn)
         self.classifier = classifier or states.RuleClassifier(self.settings.all()["away_after_minutes"] * 60)
         self.window_seconds = window_seconds
@@ -150,10 +152,13 @@ class Engine:
         return store.open_session_start(self.conn)
 
     def start_session(self) -> None:
-        store.start_session(self.conn, self.clock())
+        now = self.clock()
+        store.start_session(self.conn, now)
+        self.task_set.start_session(now)
 
     def end_session(self) -> None:
         store.end_session(self.conn, self.clock())
+        self.task_set.end_session()
 
     def pause(self, minutes: float) -> None:
         self.paused_until = self.clock() + minutes * 60
