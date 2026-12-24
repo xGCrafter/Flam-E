@@ -90,7 +90,7 @@ Then run:
 python -m pytest -q
 ```
 
-The full Python suite has 155 passing tests and 1 skipped test. The C++ side has 43 engine tests and 23 renderer/animator tests, run with PlatformIO:
+The full Python suite has 157 passing tests and 1 skipped test. The C++ side has 43 engine tests and 23 renderer/animator tests, run with PlatformIO:
 
 ```bash
 cd engine && pio test -e native

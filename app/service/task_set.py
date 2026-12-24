@@ -21,6 +21,7 @@ _WORD = re.compile(r"[a-z0-9]+")
 _STOP_WORDS = frozenset({
     "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "in", "is", "it",
     "of", "on", "or", "that", "the", "this", "to", "with", "your", "you",
+    "how", "what", "new", "best", "guide",
     "chrome", "chromium", "firefox", "mozilla", "safari", "edge", "brave", "opera",
     "vivaldi", "google", "microsoft", "browser", "window", "tab",
 })
@@ -163,7 +164,7 @@ class TaskSet:
             for known in self._signatures:
                 if signature.host is not None and known.host == signature.host:
                     return True
-                if signature.title_words and known.title_words & signature.title_words:
+                if _title_words_match(known.title_words, signature.title_words):
                     return True
             return False
         return any(known.app == signature.app for known in self._signatures)
@@ -171,3 +172,16 @@ class TaskSet:
     def _reset_dwell(self) -> None:
         self._dwell_signature = None
         self._dwell_start = None
+
+
+def _title_words_match(known: frozenset[str], current: frozenset[str]) -> bool:
+    """A title matches only if it shares enough specific words.
+
+    One stray word in common is not enough for long titles; short titles can match at
+    half their words, as long as at least one specific word is shared.
+    """
+    shared = len(known & current)
+    if shared == 0:
+        return False
+    shorter = min(len(known), len(current))
+    return shared >= 2 or shared * 2 >= shorter

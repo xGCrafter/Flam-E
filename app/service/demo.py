@@ -137,11 +137,16 @@ def run_scripted_sequence(conn: sqlite3.Connection, start: float = 1000.0, os_qu
     assert shadow_seen
 
     engine.update_settings({"shadow_mode": False})
-    clock.now += engine.window_seconds
-    events += engine.tick()
-    cards = [event for event in events if event["type"] == "rescue"]
-    assert len(cards) == 1
-    card = cards[0]
+    card = None
+    for _ in range(61):
+        clock.now += engine.window_seconds
+        tick_events = engine.tick()
+        events += tick_events
+        cards = [event for event in tick_events if event["type"] == "rescue"]
+        if cards:
+            card = cards[0]
+            break
+    assert card is not None
     events += engine.respond_rescue("I'm fine")
     quiet_seconds = engine.rescue.quiet_seconds
     quiet_until = clock.now + quiet_seconds

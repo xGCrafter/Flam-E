@@ -84,8 +84,28 @@ def test_firefox_title_words_match_without_a_host() -> None:
     assert not task.matches("Firefox", None, "Unrelated news - Mozilla Firefox")
 
 
+def test_single_shared_title_word_does_not_match_unrelated_titles() -> None:
+    task = TaskSet()
+    task.start_session(0.0)
+    task.observe("Firefox", None, "How to integrate by parts - Khan Academy", categories.LEARNING, 0.0)
+    task.observe("Firefox", None, "How to integrate by parts - Khan Academy", categories.LEARNING, DWELL_SECONDS)
+    assert not task.matches("Firefox", None, "How to cook pasta - YouTube")
+    assert not task.matches("Firefox", None, "Parts of a car - Wikipedia")
+    assert task.matches("Firefox", None, "Integrate by parts - Khan Academy")
+
+
+def test_short_title_can_match_at_half_its_words() -> None:
+    task = TaskSet()
+    task.start_session(0.0)
+    task.observe("Firefox", None, "Fractions Basics - Mozilla Firefox", categories.LEARNING, 0.0)
+    task.observe("Firefox", None, "Fractions Basics - Mozilla Firefox", categories.LEARNING, DWELL_SECONDS)
+    assert task.matches("Firefox", None, "Fractions Review - Mozilla Firefox")
+    assert not task.matches("Firefox", None, "Decimals Review - Mozilla Firefox")
+
+
 def test_normalisation_drops_stop_words_and_browser_names() -> None:
     assert normalize_title_words("Study Notes - Google Chrome") == {"study", "notes"}
+    assert normalize_title_words("How What New Best Guide to Study - Google Chrome") == {"study"}
     assert normalize_title_words(None) == frozenset()
     names = {field.name for field in dataclasses.fields(Signature)}
     assert names == {"app", "host", "title_words"}

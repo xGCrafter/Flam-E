@@ -111,6 +111,7 @@ class RescueService:
         self._offers += 1
         label = safe_label(signature)
         if shadow:
+            self._quiet_until = now + self._quiet_seconds
             return Offer(label=label, shadow=True)
         self.state = OFFERED
         self._pending = signature

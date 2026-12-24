@@ -63,9 +63,14 @@ def test_shadow_default_logs_at_most_two_would_be_offers(tmp_path) -> None:
     rescue = RescueService(task, settings)
     rescue.start_session(0.0)
     assert settings.all()["shadow_mode"] is True
+    assert rescue.consider(599.0, True) is None
     assert rescue.consider(600.0, True).shadow is True
-    assert rescue.consider(601.0, True).shadow is True
-    assert rescue.consider(602.0, True) is None
+    assert rescue.consider(601.0, True) is None
+    assert rescue.consider(605.0, True) is None
+    assert rescue.consider(1199.0, True) is None
+    assert rescue.consider(1200.0, True).shadow is True
+    assert rescue.consider(1201.0, True) is None
+    assert rescue.consider(100000.0, True) is None
     assert rescue.state == WATCHING
 
 
@@ -152,12 +157,14 @@ def test_engine_shadow_mode_logs_events_without_a_rescue_card(tmp_path) -> None:
     engine = Engine(conn, ContextSampler(clock, task_set, "video"), clock, task_set=task_set)
     engine.start_session()
     events = []
-    for _ in range(63):
+    for _ in range(123):
         clock.now += 5.0
         events += engine.tick()
     assert [e for e in events if e["type"] == "rescue"] == []
     rows = conn.execute("SELECT event FROM rescue_events ORDER BY id").fetchall()
     assert rows == [("would_offer",), ("would_offer",)]
+    times = [row[0] for row in conn.execute("SELECT ts FROM rescue_events ORDER BY id").fetchall()]
+    assert times[1] - times[0] == 300.0
     assert conn.execute("SELECT COUNT(*) FROM windows WHERE off_task = 1").fetchone()[0] > 0
     conn.close()
 

@@ -6,12 +6,28 @@ earnest helper personality. As of Dec 16 it is a **focus companion**: a PC
 sensor measures focus signals, a classifier estimates focus, and the creature
 shows the state. CS portfolio project.
 
-**Current state (Dec 23, 2026):** Python suite 155 passing, 1 skipped; engine 43/43,
+**Current state (Dec 24, 2026):** Python suite 157 passing, 1 skipped; engine 43/43,
 render 23/23, simulator 45/45. The focus companion app now has sessions, an
 in-memory task set, a database-only off-task flag, quiet rescue in shadow mode,
 and a locked-in flow shield with opt-in OS quiet. The one-week labeller lives in
 [Flam-E-labeller](https://github.com/xGCrafter/Flam-E-labeller). `/demo` still runs
 the real engine + animator + renderer. Hardware (Phase 4) can be bought in parallel.
+
+---
+
+## 2026-12-24 — Title matching and shadow quiet fixes
+
+**Fixed**
+- Firefox/Windows title matching no longer treats one shared word as enough:
+  it needs 2 shared words or at least half of the shorter title's words. Please
+  note that two-word titles can still match on one shared word under the half
+  rule. Added `how`, `what`, `new`, `best`, `guide` to the ignored words.
+- A shadow-mode would-be offer now starts the same quiet period as a live offer,
+  so it no longer fires on the next tick and burns the two-offer cap immediately.
+  The scripted demo now waits through that quiet period before showing the card.
+
+**Verified**
+- Full suite: 157 passed, 1 skipped.
 
 ---
 
