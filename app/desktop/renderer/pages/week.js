@@ -12,7 +12,14 @@ export function mount(root) {
 
   function draw() {
     const w = state.week;
-    if (!w) return;
+    if (!w) {
+      tiles.replaceChildren();
+      const offline = state.engineStatus === "offline";
+      list.replaceChildren(el("div", { class: "empty-note", text: offline
+        ? (state.engineMessage || "Engine offline. The message at the top says what to do.")
+        : "Waiting for this week's data." }));
+      return;
+    }
     const total = w.days.reduce((sum, d) => sum + d.focus_minutes, 0);
     const tile = (value, label) => el("div", { class: "tile" }, el("div", { class: "pixel", text: value }),
       el("div", { class: "stat-label", text: label }));

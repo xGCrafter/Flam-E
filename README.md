@@ -70,7 +70,13 @@ npm install
 npm run start:demo
 ```
 
-`start:demo` uses fake activity and needs no permissions. Use `npm start` for the real sensor. On macOS, allow Flam-E under Privacy & Security in Accessibility and Input Monitoring; browser hosts also need Automation permission separately for each browser when macOS asks (Firefox does not provide a host for its browser address). Then quit and open Flam-E again.
+`start:demo` uses fake activity and needs no permissions. It writes to a separate disposable `focus-demo.sqlite` in the app's data folder (cleared before each demo start), so real history in `focus.sqlite` stays clean. Use `npm start` for the real sensor. On macOS, allow Flam-E under Privacy & Security in Accessibility and Input Monitoring; browser hosts also need Automation permission separately for each browser when macOS asks (Firefox does not provide a host for its browser address). Then quit and open Flam-E again.
+
+The sample day in Settings is display-only and never changes real settings or data. While shadow mode is on, the rescue log can be reviewed read-only with:
+
+```bash
+python -m app.service.shadow_review --days 3
+```
 
 The one week pilot labeller (menu bar app, labels, CSV export, and unsigned builds) is in the [Flam-E-labeller](https://github.com/xGCrafter/Flam-E-labeller) repository.
 
@@ -90,7 +96,7 @@ Then run:
 python -m pytest -q
 ```
 
-The full Python suite has 157 passing tests and 1 skipped test. The C++ side has 43 engine tests and 23 renderer/animator tests, run with PlatformIO:
+The full Python suite has 173 passing tests and no skipped tests. The short Electron smoke checks run with `npm run smoke` from `app/desktop` and use a temporary profile. The C++ side has 43 engine tests and 23 renderer/animator tests, run with PlatformIO:
 
 ```bash
 cd engine && pio test -e native

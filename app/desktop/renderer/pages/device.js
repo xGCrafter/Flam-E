@@ -30,7 +30,7 @@ export function mount(root) {
       body.textContent = "The link to the ESP32 is not built yet. Everything else works without it.";
       action.hidden = true;
     }
-    if (state.live && !previewing) flame.setMood(state.live.sprite);
+    if (!previewing) flame.setMood(state.live ? state.live.sprite : "content");
   }
   const stop = subscribe(draw);
   draw();

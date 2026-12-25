@@ -60,9 +60,27 @@ def test_return_share_counts_going_back_to_an_app_seen_before():
 
 # ---- reading the csv files ---------------------------------------------------
 
-def test_columns_match_the_labeller_export():
-    labeling = pytest.importorskip("tools.labeller.Labeling")
-    assert data.COLUMNS == labeling.COLUMNS
+def test_columns_match_the_labeller_export_contract():
+    assert data.COLUMNS == [
+        "participant", "slot", "start", "end", "app", "app_switches", "key_presses",
+        "key_interval_mean", "key_interval_std", "mouse_events", "idle_seconds",
+        "scroll_events", "app_category", "site_category", "nudge_recent", "nudge_feedback",
+        "session_start", "session_end", "phone", "activity", "label",
+    ]
+    assert "off_task" not in data.COLUMNS
+
+
+def test_contract_columns_are_accepted_and_off_task_is_refused(tmp_path):
+    good = tmp_path / "good.csv"
+    with open(good, "w", newline="") as handle:
+        csv.DictWriter(handle, fieldnames=data.COLUMNS).writeheader()
+    assert data.read_rows([good]) == []
+
+    bad = tmp_path / "off_task.csv"
+    with open(bad, "w", newline="") as handle:
+        csv.DictWriter(handle, fieldnames=data.COLUMNS + ["off_task"]).writeheader()
+    with pytest.raises(ValueError, match="off_task.csv"):
+        data.read_rows([bad])
 
 
 def test_wrong_columns_name_the_file(tmp_path):

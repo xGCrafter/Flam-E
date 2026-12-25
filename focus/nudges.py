@@ -27,7 +27,7 @@ GRUMPY_SECONDS = 120  # how long the flame stays grumpy after a warning
 
 DISTRACTING = {categories.SOCIAL, categories.VIDEO}
 
-# mood names are the sprite names in tools/labeller/assets
+# mood names are the sprite names in the labeller app (Flam-E-labeller)
 FOCUSED = "focused"
 LOCKED_IN = "locked_in"
 DRIFTING = "drifting"

@@ -96,7 +96,7 @@ def test_take_back_sets_accepted_and_clears_pending(tmp_path) -> None:
         rescue.respond(302.0, "I'm fine")
 
 
-def test_allow_this_applies_offered_snapshot_even_after_freeze(tmp_path) -> None:
+def test_allow_this_applies_offered_snapshot_without_site_name_match(tmp_path) -> None:
     rescue, task = make_rescue(tmp_path, shadow=False)
     rescue.consider(300.0, True)
     task.observe("Code", None, None, "work", 301.0)  # window changes before click
@@ -104,7 +104,8 @@ def test_allow_this_applies_offered_snapshot_even_after_freeze(tmp_path) -> None
     assert outcome.event == FALSE_POSITIVE and rescue.state == FALSE_POSITIVE
     assert outcome.snapshot is not None
     assert task.allow_signature(outcome.snapshot)
-    assert task.matches("Safari", "youtube.com", None)
+    assert not task.matches("Safari", "youtube.com", None)  # not the whole site
+    assert task.matches("Safari", "youtube.com", "Secret Video - Google Chrome")
     assert not task.matches("Code", None, None)
 
 

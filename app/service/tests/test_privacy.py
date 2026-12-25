@@ -69,3 +69,11 @@ def test_unique_browser_title_never_reaches_events_database_or_csv(tmp_path) -> 
     engine.export_csv(str(out), include_apps=True)
     assert SECRET not in out.read_text(encoding="utf-8")
     conn.close()
+
+    # Scan the raw database files (including WAL/SHM) and every other file on disk,
+    # not just the rows SQLite returns.
+    for path in tmp_path.rglob("*"):
+        if path.is_file():
+            raw = path.read_bytes()
+            assert SECRET.encode("utf-8") not in raw, f"title leaked into {path.name}"
+            assert b"youtube.com" not in raw, f"host leaked into {path.name}"

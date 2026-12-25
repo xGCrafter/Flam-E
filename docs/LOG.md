@@ -6,12 +6,35 @@ earnest helper personality. As of Dec 16 it is a **focus companion**: a PC
 sensor measures focus signals, a classifier estimates focus, and the creature
 shows the state. CS portfolio project.
 
-**Current state (Dec 24, 2026):** Python suite 157 passing, 1 skipped; engine 43/43,
+**Current state (Dec 25, 2026):** Python suite 173 passing, 0 skipped; engine 43/43,
 render 23/23, simulator 45/45. The focus companion app now has sessions, an
 in-memory task set, a database-only off-task flag, quiet rescue in shadow mode,
 and a locked-in flow shield with opt-in OS quiet. The one-week labeller lives in
 [Flam-E-labeller](https://github.com/xGCrafter/Flam-E-labeller). `/demo` still runs
 the real engine + animator + renderer. Hardware (Phase 4) can be bought in parallel.
+
+---
+
+## 2026-12-25 — Final review fixes before shadow dogfood
+
+**Fixed**
+- `app.service.main` now refuses `--demo` when `--db` resolves to the real
+  `focus.sqlite`, so demo activity can never touch real history. Demo runs use
+  `focus-demo.sqlite`.
+- “Allow this” no longer whitelists a whole browser site by host name: the allowed
+  snapshot drops the host and matches only by title words. Host-only browser
+  snapshots cannot be allowed.
+- The privacy test now scans raw database files (including WAL/SHM) and every
+  exported file on disk for the unique title and host, not just SQL rows.
+- Replaced stale `tools/labeller/` references in `focus/README.md`,
+  `focus/nudges.py`, and `train/data.py` with the separate `Flam-E-labeller`
+  repository.
+- Replaced the skipped `tools.labeller` import test with a real `train/`
+  column-contract test, plus a check that `off_task` is refused.
+
+**Verified**
+- Full suite: 173 passed, 0 skipped.
+- Electron smoke checks: all 5 passed.
 
 ---
 
@@ -668,3 +691,12 @@ sim/.venv/bin/pip install pandas matplotlib pytest
 
 ### 2026-12-23, training harness
 - `train/`: reads labeller CSVs, builds 10-minute feature examples (`focus/features.py`, shared with the app), tests each model on people it never saw (leave-one-person-out), compares against hand rules and "always the most common answer", writes a model card (`report.md`), `results.json` and a `model.json` the app can load without scikit-learn. `python -m train.run --synthetic` checks it end to end with made-up people.
+
+### 2026-12-24, desktop fixes before shadow dogfood and packaging
+- Demo runs now use a separate `focus-demo.sqlite` (plus `-wal`/`-shm`) next to the real `focus.sqlite`, cleared before each demo start. Real history is no longer mixed with fake demo activity. `FLAME_USER_DATA` lets tests choose a temporary profile.
+- Open at login is only touched in a packaged app (on macOS only when installed under `/Applications` or `~/Applications`). Development runs never call `setLoginItemSettings`; Settings shows the switch disabled with the reason, and reports approval needed, failure, or the real OS state when available.
+- Engine offline/restarting state is tracked in the main process, sent to the window (`engine_status`), and shown in the tray menu/tooltip. When offline, the banner explains why, session/pause/meeting/shield actions are disabled, Settings shows an offline card instead of a blank page, and commands sent by mistake are reported instead of dropped.
+- Preview keeps a cache of the last real state, day, week and settings. Exiting preview restores that cache immediately, asks the engine for fresh data, and clears sample DOM even when the engine is offline. Preview commands (including settings and delete/export) only touch sample data in the window.
+- Added a read-only shadow rescue review script: `python -m app.service.shadow_review --days 3`. It reviews `rescue_events` per session, offer times/gaps, the two-offer cap, nearby five-minute safe context, totals per focused hour, daily breakdown, and warns if shadow mode is currently off.
+- Added short Electron smoke checks (`npm run smoke` in `app/desktop`): startup/online Today, sidebar navigation, preview in/out, settings render/toggle plus disabled login item in dev, and broken `FLAME_PYTHON` offline state with clean preview exit.
+- Verification: full Python suite 168 passed, 1 skipped; Electron smoke checks all 5 passed; shadow review ran read-only against the local app database.

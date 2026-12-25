@@ -6,8 +6,15 @@ export const state = {
   week: null,
   ready: false,
   engineError: false,
+  engineStatus: "starting", // starting, online, restarting or offline
+  engineMessage: null,
+  loginItem: null,
   preview: false,
 };
+
+export function engineOnline() {
+  return state.engineStatus === "online";
+}
 
 const listeners = new Set();
 

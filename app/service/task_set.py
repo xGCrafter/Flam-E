@@ -135,8 +135,17 @@ class TaskSet:
         return True
 
     def allow_signature(self, signature: Signature | None) -> bool:
+        """Allow the offered window without whitelisting its whole site.
+
+        "Allow this" drops the host, so a browser page only matches by its title words
+        and never by site name alone. A host-only browser snapshot cannot be allowed.
+        """
         if not self._enabled or self._session_start is None or signature is None:
             return False
+        if categories.is_browser(signature.app):
+            signature = Signature(app=signature.app, host=None, title_words=signature.title_words)
+            if not signature.title_words:
+                return False
         self._signatures.add(signature)
         return True
 

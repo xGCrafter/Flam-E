@@ -65,16 +65,30 @@ function toggleSession() {
 
 function updateSidebar() {
   const live = state.live;
-  if (!live) return;
+  const online = state.engineStatus === "online" || state.preview;
+  const statusWord = state.engineStatus === "offline"
+    ? "Offline"
+    : state.engineStatus === "restarting" ? "Restarting" : "Starting";
+  sideRefs.sessionButton.disabled = !online;
+  if (!live) {
+    sideRefs.status.textContent = statusWord;
+    sideRefs.sessionLabel.textContent = "No session";
+    sideRefs.sessionButton.textContent = "Start session";
+    sideRefs.sessionButton.className = "btn primary";
+    sideRefs.clock.textContent = "00:00";
+    sideRefs.dot.className = "dot";
+    sideRefs.chipSub.textContent = "Not connected";
+    return;
+  }
   sideFlame.setMood(live.sprite);
-  sideRefs.status.textContent = live.paused_until ? "Paused" : live.word;
+  sideRefs.status.textContent = online ? (live.paused_until ? "Paused" : live.word) : statusWord;
   const open = Boolean(live.session_start);
   sideRefs.sessionLabel.textContent = open ? "Session running" : "No session";
   sideRefs.sessionButton.textContent = open ? "End session" : "Start session";
   sideRefs.sessionButton.className = open ? "btn" : "btn primary";
   sideRefs.clock.textContent = open ? duration(live.now - live.session_start) : "00:00";
-  sideRefs.dot.className = "dot on";
-  sideRefs.chipSub.textContent = "Always on";
+  sideRefs.dot.className = online ? "dot on" : "dot";
+  sideRefs.chipSub.textContent = online ? "Always on" : "Not connected";
 }
 
 function route() {
@@ -152,12 +166,29 @@ on((message) => {
     if (message.fatal) change({ engineError: true });
     showBanner(message.message, Boolean(message.fatal));
   }
+  if (message.type === "engine_status") {
+    if (message.status === "offline" || message.status === "restarting") {
+      const offline = message.status === "offline";
+      change({ engineError: offline });
+      const fallback = offline ? "Flam-E's engine is offline." : "Flam-E's engine stopped. Restarting.";
+      showBanner(message.message || fallback, offline);
+      toast.hidden = true;
+      hideRescue();
+    } else if (message.status === "online") {
+      change({ engineError: false });
+      banner.hidden = true;
+      send({ cmd: "get_state" });
+      send({ cmd: "get_day" });
+      send({ cmd: "get_week" });
+      send({ cmd: "get_settings" });
+    }
+  }
   if (message.type === "state" && message.rescue !== "offered") hideRescue();
   if (message.type === "state" && message.quiet) {
     toast.hidden = true;
     hideRescue();
   }
-  if (message.type === "state" && state.engineError) {
+  if (message.type === "state" && state.engineError && state.engineStatus === "online") {
     change({ engineError: false });
     banner.hidden = true;
   }

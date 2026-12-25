@@ -30,8 +30,18 @@ export function mount(root) {
   }
 
   function draw() {
-    if (!state.day) return;
+    if (!state.day) {
+      picked = null;
+      rows.replaceChildren();
+      const offline = state.engineStatus === "offline";
+      detail.replaceChildren(el("div", { class: "card-title", text: offline ? "Engine offline" : "Waiting for data" }),
+        el("p", { class: "small", text: offline
+          ? (state.engineMessage || "Flam-E is not recording right now. The message at the top says what to do.")
+          : "Your recorded day will show up here in a moment." }));
+      return;
+    }
     const cells = state.day.cells;
+    if (picked && !cells.some((x) => x.start === picked.start)) picked = null;
     const out = [];
     for (let i = 0; i < cells.length; i += 12) {
       const hour = new Date(cells[i].start * 1000).getHours();

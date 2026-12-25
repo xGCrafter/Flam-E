@@ -72,4 +72,4 @@ python -m pytest focus -q
 
 ## Labelling tool
 
-The one-week labelling app for friends (Mac menu bar and Windows tray) lives in `tools/labeller/`. See its README.
+The one-week labelling app for friends (Mac menu bar and Windows tray) lives in its own repository: [Flam-E-labeller](https://github.com/xGCrafter/Flam-E-labeller). See its README.

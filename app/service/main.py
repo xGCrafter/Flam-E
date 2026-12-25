@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import sys
 import time
+from pathlib import Path
 
 from app.service import bridge, demo
 from app.service.engine import Engine
@@ -35,8 +36,23 @@ def load_sources():
     return None
 
 
-def main() -> None:
-    args = parse_args()
+def refuse_demo_on_real_db(db_path: str) -> None:
+    """Demo mode must never write fake activity into the real focus.sqlite."""
+    resolved = Path(db_path).expanduser().resolve()
+    if resolved.name.lower() == "focus.sqlite":
+        print(
+            "Refusing to run --demo with the real focus.sqlite database. "
+            "Demo mode uses its own disposable database; pass --db with a demo path "
+            "(for example focus-demo.sqlite).",
+            file=sys.stderr,
+        )
+        sys.exit(2)
+
+
+def main(argv=None) -> None:
+    args = parse_args(argv)
+    if args.demo:
+        refuse_demo_on_real_db(args.db)
     conn = store.connect(args.db)
     listeners = []
     task_set = TaskSet()

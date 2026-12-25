@@ -10,7 +10,7 @@ from typing import Sequence
 from focus import features
 from focus.summary import WindowSummary
 
-# The labeller's export columns, in order (tools/labeller/Labeling.py COLUMNS).
+# The labeller's export columns, in order (Flam-E-labeller Labeling.py COLUMNS).
 COLUMNS = [
     "participant", "slot", "start", "end", "app", "app_switches", "key_presses",
     "key_interval_mean", "key_interval_std", "mouse_events", "idle_seconds",

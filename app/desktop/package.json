@@ -8,7 +8,8 @@
   "scripts": {
     "start": "electron .",
     "start:demo": "electron . --demo",
-    "shots": "node tools/shots.mjs"
+    "shots": "node tools/shots.mjs",
+    "smoke": "node tools/smoke.mjs"
   },
   "devDependencies": {
     "@fontsource/pixelify-sans": "5.3.1",

@@ -103,6 +103,20 @@ def test_short_title_can_match_at_half_its_words() -> None:
     assert not task.matches("Firefox", None, "Decimals Review - Mozilla Firefox")
 
 
+def test_allow_signature_does_not_whitelist_a_browser_site_by_host_alone() -> None:
+    task = TaskSet()
+    task.start_session(0.0)
+    host_only = Signature(app="Safari", host="youtube.com", title_words=frozenset())
+    assert not task.allow_signature(host_only)
+    assert not task.matches("Safari", "youtube.com", None)
+
+    titled = Signature(app="Firefox", host="docs.google.com", title_words=frozenset({"project", "notes"}))
+    assert task.allow_signature(titled)
+    assert task.matches("Firefox", "docs.google.com", "Project notes - Mozilla Firefox")
+    assert not task.matches("Firefox", "docs.google.com", "Other page - Mozilla Firefox")
+    assert not task.matches("Firefox", "docs.google.com", None)
+
+
 def test_normalisation_drops_stop_words_and_browser_names() -> None:
     assert normalize_title_words("Study Notes - Google Chrome") == {"study", "notes"}
     assert normalize_title_words("How What New Best Guide to Study - Google Chrome") == {"study"}
